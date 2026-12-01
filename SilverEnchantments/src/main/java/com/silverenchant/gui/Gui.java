@@ -131,10 +131,46 @@ public abstract class Gui implements InventoryHolder {
     }
 
     protected ItemStack filler() {
-        return item(Material.BLACK_STAINED_GLASS_PANE, " ", List.of(), false);
+        return GuiStyle.background();
     }
 
     protected ItemStack button(Material material, String name, List<String> lore) {
         return item(material, name, lore, false);
+    }
+
+    /** 需要发光的按钮（当前选中项、可点击的主操作）。 */
+    protected ItemStack highlight(Material material, String name, List<String> lore) {
+        return item(material, name, lore, true);
+    }
+
+    // ------------------------------------------------------------------
+    // 版式
+    // ------------------------------------------------------------------
+
+    /** 铺满深色背景，随后再往上放边框与内容。 */
+    protected final void background() {
+        fill(GuiStyle.background());
+    }
+
+    /** 把整行铺成边框色。 */
+    protected final void band(int row) {
+        for (int column = 0; column < 9; column++) {
+            set(row * 9 + column, GuiStyle.border());
+        }
+    }
+
+    /** 内容区左右两侧的竖边框。 */
+    protected final void sideBorders(int fromRow, int toRow) {
+        for (int row = fromRow; row <= toRow; row++) {
+            set(row * 9, GuiStyle.border());
+            set(row * 9 + 8, GuiStyle.border());
+        }
+    }
+
+    /** 一列强调色分隔（竖条），用来区分左右区块。 */
+    protected final void accentColumn(int column, int fromRow, int toRow) {
+        for (int row = fromRow; row <= toRow; row++) {
+            set(row * 9 + column, GuiStyle.accent());
+        }
     }
 }

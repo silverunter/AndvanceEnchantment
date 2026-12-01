@@ -33,7 +33,7 @@ effects:
 ```bash
 cd SilverEnchantments
 mvn clean package
-# 产物：target/SilverEnchantments-2.0.2.jar
+# 产物：target/SilverEnchantments-2.0.3.jar
 ```
 
 把 jar 丢进 `plugins/` 重启即可。首次启动会生成 `config.yml`、`messages.yml`、`rarities.yml` 与 `enchants/` 下的 9 个示例附魔。
@@ -48,11 +48,13 @@ mvn clean package
 .test/run-tests.sh
 # R1 配置校验：passed 55
 # R2 执行链：  passed 59
+# UI 文案：    passed 24
 # 全绿时退出码为 0
 ```
 
 - `.test/LoadTest.java`：用临时目录构造合法与非法配置，断言「非法配置被拒绝且旧快照仍然生效」，并自检随包 9 个附魔。
 - `.test/ChainTest.java`：执行链语义（成环拦截、深度上限、共享预算、线程上下文释放、异常路径清理）。
+- `.test/UiTest.java`：`messages.yml` 键完整性、每条文案都能被 MiniMessage 解析、排版构件（▏ ├ │ ▰▱ » ▸）行为。
 
 需要真人客户端的部分（三个 GUI 页面、拖放附魔、真实战斗中的链路表现）不在自动化范围内。
 
@@ -68,10 +70,10 @@ src/main/java/com/silverenchant/
 ├── condition/                条件注册表
 ├── listener/                 事件入口（触发分发、拖放、Lore 刷新）
 ├── acquisition/              附魔台 / 村民 / 战利品 / 铁砧
-├── gui/                      附魔百科、详情页、装备总览
+├── gui/                      附魔百科、详情页、装备总览（GuiStyle 统一结构件）
 ├── command/                  命令与 Tab 补全
 ├── config/                   config.yml 与 text 文案封装
-├── text/                     MiniMessage 渲染与 & 颜色码转换
+├── text/                     MiniMessage 渲染、& 颜色码转换、Layout 排版构件
 ├── util/                     罗马数字、物品判断等小工具
 └── api/                      对外 API 与可取消事件
 ```
@@ -214,6 +216,29 @@ chain:
 延迟任务（R7）必须用 `ChainContext.run(chain, ...)` 把捕获到的链带进后续 tick，
 否则新 tick 的事件会被当作新的原始触发，绕过深度与预算。
 复活旧链前应先调用 `ExecutionChain.expired(ttlMillis)` 判断是否已经过期，避免把早已结束的战斗算进同一条链。
+
+## 界面与文案风格
+
+三个箱子界面与聊天栏共用一套排版构件（`text/Layout`），避免同一个「键 → 值」在不同地方写出三种样式：
+
+| 构件 | 符号 | 用途 |
+|---|---|---|
+| 键值行 | `▏ 键 » 值` | 属性、统计 |
+| 小节 | `├ 标题` / `│ 正文` | 描述、等级表、获取途径 |
+| 分段条 | `▰▰▰▱▱` | 稀有度、等级进度、翻页进度 |
+| 点击提示 | `▸ 点击查看` | 说明这一格能点 |
+
+配色：主色 `#a78bfa → #60a5fa`（与聊天前缀一致，定义在 `Layout.FROM/TO`）；附魔名一律取 `Rarity.color()`，
+所以同一稀有度的书在列表、详情、Lore 里颜色永远一致。
+
+版面（54 格）：
+
+- **附魔百科**：顶栏 = 翻页 + 百科卡 + 6 个分类；中间 7×4 共 28 格内容，左右各留一列边框；底栏 = 装备总览 / 筛选重置 / 页码 / 关闭。
+- **附魔详情**：顶栏主卡（跟随稀有度发光）+ 描述 / 等级效果 / 获取途径 / 适用物品 / 冲突五张卡，管理员多一张「获取附魔书」。
+- **装备总览**：玩家卡（生命、等级、附魔种类、等级总和）+ 头盔/胸甲/护腿/靴子/主手/副手，每件带耐久条与附魔列表，另有全身汇总。
+
+聊天栏：`/se list` 每条可点击（跳 `/se info <id>`，悬停显示名称）；`/se info` 分成属性、描述、等级效果、获取途径四段；
+`/se help` 用同一套 `▏ 命令 » 说明`。文案全部在 `messages.yml`，改文案不需要动代码。
 
 ## 从 v1 迁移
 

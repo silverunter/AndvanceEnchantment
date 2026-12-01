@@ -586,7 +586,7 @@ const STATUS = {
 
 /* 代码现状：依据 v2.0 源码核对，弥补原文档「未审查源码」的空白 */
 const NOW = {
-  R0:  {lvl:"partial", text:"离线回归 55 项断言全绿（.test/LoadTest.java，覆盖解析/校验/原子重载/随包 9 个附魔自检），另有 R2 的 59 项链路断言（.test/ChainTest.java）；v2.0 的 27 项服务端断言需重起 Paper 测试服才能复跑；GUI 三页与拖放仍未真人验证。"},
+  R0:  {lvl:"partial", text:"离线回归 55 项断言全绿（.test/LoadTest.java，覆盖解析/校验/原子重载/随包 9 个附魔自检），另有 R2 的 59 项链路断言（.test/ChainTest.java）；v2.0 的 27 项服务端断言需重起 Paper 测试服才能复跑；三个 GUI 已在 v2.0.3 重排版（统一配色/构件/7×4 布局）与聊天栏文案统一，但仍需真人验收；拖放附魔未真人验证。"},
   R1:  {lvl:"partial", text:"v2.0.1 已重写为「旁路构建候选快照 + 校验 → 一次性替换」：id/重复/别名、max-level、targets、rarity、效果与条件 ID、触发器名、参数类型与未知参数、表达式语法/循环引用/NaN 均有校验，报错带文件+键位；rarities.yml 同批原子提交；非法配置整体拒绝并保留旧快照，新增 /se validate 干跑。待办：延迟任务与状态的处置策略要等 R4/R7 落地。"},
   R2:  {lvl:"partial", text:"v2.0.2 用显式执行链取代 UUID 全局锁：每个原始事件一条链（链 ID + 深度 + 祖先路径 + 共享预算），附魔造成的伤害/真实闪电/药水压入衍生标记并继承父链；A→B→A 在祖先路径上中断，深度与预算可配置（chain.max-depth / effect-budget / allow-derived-triggers）。离线 59 项断言覆盖成环、上限、跨线程预算与异常释放；真实战斗中「合法连锁不被误杀」仍需实机验证。"},
   R3:  {lvl:"partial", text:"Expressions 已用 ConcurrentHashMap 缓存编译结果；缺的是按触发器索引附魔与耗时/分配度量。"},

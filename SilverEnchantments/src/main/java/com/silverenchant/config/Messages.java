@@ -48,11 +48,18 @@ public final class Messages {
         DEFAULTS.put("drag-drop-no-levels", "<red>需要 <yellow>{levels}</yellow> 级经验才能附魔。");
         DEFAULTS.put("usage", "<gray>用法: <white>{usage}");
         DEFAULTS.put("help-header", "<dark_gray>━━━━━━━━ <gradient:#a78bfa:#60a5fa>SilverEnchantments</gradient> <dark_gray>━━━━━━━━");
-        DEFAULTS.put("list-header", "<gray>附魔列表 <dark_gray>({count})");
-        DEFAULTS.put("list-entry", "<gray>• {name} <dark_gray>(<white>{id}</white>)<dark_gray> 最高 {max} 级");
-        DEFAULTS.put("list-footer", "<dark_gray>第 {page}/{pages} 页，使用 <white>/se list {next}</white> 翻页");
-        DEFAULTS.put("info-header", "<dark_gray>━━━━━━━━ {name} <dark_gray>━━━━━━━━");
-        DEFAULTS.put("info-line", "<gray>• <white>{key}</white>: {value}");
+        DEFAULTS.put("help-footer", "<dark_gray>━━━━━━━━ <gray>共 <white>{count}</white> 个附魔 <dark_gray>━━━━━━━━");
+        DEFAULTS.put("list-header", "<dark_gray>━━━━━━━━ <gradient:#a78bfa:#60a5fa>附魔列表</gradient> <dark_gray>({count}) ━━━━━━━━");
+        DEFAULTS.put("list-entry", "<dark_gray>▏ {name} <dark_gray>· <white>{id} <dark_gray>· <gray>最高 <white>{max} <dark_gray>[<yellow>查看<dark_gray>]");
+        DEFAULTS.put("list-hover", "<gray>点击查看 <white>{name} <gray>的详情");
+        DEFAULTS.put("list-footer", "<dark_gray>━━━━━━━━ <gray>第 <white>{page}</white>/{pages} 页 <dark_gray>· <white>/se list {next} <gray>翻页 <dark_gray>━━━━━━━━");
+        DEFAULTS.put("info-header", "<dark_gray>━━━━━━━━ <white>{name} <dark_gray>━━━━━━━━");
+        DEFAULTS.put("info-line", "<dark_gray>▏ <gray>{key} <dark_gray>» {value}");
+        DEFAULTS.put("info-divider", "<dark_gray>▏");
+        DEFAULTS.put("info-section", "<dark_gray>├ <#60a5fa>{title}");
+        DEFAULTS.put("info-body", "<dark_gray>│ <gray>{text}");
+        DEFAULTS.put("info-level", "<dark_gray>│ <gold>{level} <dark_gray>» <gray>{text}");
+        DEFAULTS.put("info-footer", "<dark_gray>━━━━━━━━ <gray>/se list <dark_gray>· <gray>/se book <dark_gray>━━━━━━━━");
     }
 
     private final JavaPlugin plugin;

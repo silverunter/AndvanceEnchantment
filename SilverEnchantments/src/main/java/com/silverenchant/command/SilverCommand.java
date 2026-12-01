@@ -7,9 +7,13 @@ import com.silverenchant.enchant.EnchantStorage;
 import com.silverenchant.enchant.EnchantTargets;
 import com.silverenchant.gui.EnchantBrowserGui;
 import com.silverenchant.gui.EquipmentGui;
-import com.silverenchant.text.Text;
+import com.silverenchant.text.Layout;
 import com.silverenchant.util.ItemUtils;
+import com.silverenchant.util.RomanNumerals;
 import com.silverenchant.validation.ValidationReport;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -76,7 +80,7 @@ public final class SilverCommand implements TabExecutor {
     private void sendHelp(CommandSender sender) {
         plugin.messages().sendList(sender, "help-header");
         plugin.messages().sendList(sender, "help");
-        sender.sendMessage(Text.parse("<dark_gray>共加载 <white>" + plugin.enchants().size() + "</white> 个附魔"));
+        plugin.messages().sendRaw(sender, "help-footer", "count", plugin.enchants().size());
     }
 
     private void list(CommandSender sender, String[] args) {
@@ -99,14 +103,19 @@ public final class SilverCommand implements TabExecutor {
         int pages = Math.max(1, (all.size() + perPage - 1) / perPage);
         page = Math.min(page, pages);
 
-        plugin.messages().send(sender, "list-header", "count", all.size());
+        plugin.messages().sendRaw(sender, "list-header", "count", all.size());
         int start = (page - 1) * perPage;
         for (int index = start; index < Math.min(all.size(), start + perPage); index++) {
             EnchantDefinition definition = all.get(index);
-            plugin.messages().sendRaw(sender, "list-entry",
-                    "name", definition.rarity().color() + definition.displayName(),
+            String name = definition.rarity().color() + definition.displayName();
+            Component entry = plugin.messages().component("list-entry",
+                    "name", name,
                     "id", definition.id(),
-                    "max", definition.maxLevel());
+                    "max", RomanNumerals.toRoman(definition.maxLevel()));
+            Component hover = plugin.messages().component("list-hover", "name", name);
+            sender.sendMessage(entry
+                    .clickEvent(ClickEvent.runCommand("/se info " + definition.id()))
+                    .hoverEvent(HoverEvent.showText(hover)));
         }
         plugin.messages().sendRaw(sender, "list-footer",
                 "page", page, "pages", pages, "next", Math.min(pages, page + 1));
@@ -128,24 +137,90 @@ public final class SilverCommand implements TabExecutor {
             return;
         }
 
-        plugin.messages().sendRaw(sender, "info-header", "name", definition.rarity().color() + definition.displayName());
-        line(sender, "ID", definition.id());
-        line(sender, "稀有度", definition.rarity().displayName());
-        line(sender, "最高等级", String.valueOf(definition.maxLevel()));
-        line(sender, "适用", String.join("、", EnchantTargets.describe(definition.targets())));
-        line(sender, "冲突", definition.conflicts().isEmpty() ? "无" : String.join("、", definition.conflicts()));
-        line(sender, "效果数量", String.valueOf(definition.effects().size()));
-        line(sender, "状态", definition.enabled() ? "启用" : "禁用");
+        plugin.messages().sendRaw(sender, "info-header",
+                "name", definition.rarity().color() + definition.displayName());
+
+        line(sender, "ID", "<white>" + definition.id());
+        line(sender, "稀有度", Layout.rarityBar(definition.rarity()) + " "
+                + definition.rarity().color() + definition.rarity().displayName());
+        line(sender, "等级", "<white>" + RomanNumerals.toRoman(definition.maxLevel())
+                + " <dark_gray>(" + definition.maxLevel() + " 级)");
+        line(sender, "类型", "<white>" + typeName(definition));
+        line(sender, "状态", definition.enabled() ? "<green>启用" : "<red>禁用");
+        line(sender, "适用", "<white>" + String.join("、", EnchantTargets.describe(definition.targets())));
+        line(sender, "冲突", definition.conflicts().isEmpty()
+                ? "<green>无"
+                : "<red>" + String.join("、", definition.conflicts()));
+        line(sender, "效果", "<white>" + definition.effects().size() + " 个");
+
         if (!definition.description().isEmpty()) {
-            sender.sendMessage(Text.parse("<dark_gray>描述:"));
+            divider(sender);
+            section(sender, "附魔描述");
             for (String description : definition.descriptionAt(1)) {
-                sender.sendMessage(Text.parse("<gray>  " + description));
+                body(sender, description);
             }
         }
+
+        divider(sender);
+        section(sender, "等级效果");
+        levelLine(sender, 1, definition);
+        if (definition.maxLevel() > 1) {
+            levelLine(sender, definition.maxLevel(), definition);
+        }
+
+        divider(sender);
+        section(sender, "获取途径");
+        EnchantDefinition.Acquisition acquisition = definition.acquisition();
+        body(sender, "附魔台 <dark_gray>» " + source(acquisition.table(), false));
+        body(sender, "村民交易 <dark_gray>» " + source(acquisition.villager(), true));
+        body(sender, "战利品 <dark_gray>» " + source(acquisition.loot(), false));
+        body(sender, "铁砧合并 <dark_gray>» " + (acquisition.anvil() ? "<green>允许" : "<red>禁止")
+                + " <dark_gray>· <gray>附魔书 " + (acquisition.book() ? "<green>允许" : "<red>禁止"));
+
+        plugin.messages().sendRaw(sender, "info-footer");
+    }
+
+    private String typeName(EnchantDefinition definition) {
+        return switch (definition.type()) {
+            case SPECIAL -> "特殊";
+            case CURSE -> "诅咒";
+            default -> "普通";
+        };
+    }
+
+    private String source(EnchantDefinition.Source source, boolean showPrice) {
+        if (!source.enabled()) {
+            return "<dark_gray>不可用";
+        }
+        String value = "<green>可用 <dark_gray>(" + source.minLevel() + "-" + source.maxLevel() + " 级)";
+        if (showPrice) {
+            value += " <dark_gray>· <gold>" + source.price() + " 绿宝石";
+        }
+        return value;
     }
 
     private void line(CommandSender sender, String key, String value) {
         plugin.messages().sendRaw(sender, "info-line", "key", key, "value", value);
+    }
+
+    private void section(CommandSender sender, String title) {
+        plugin.messages().sendRaw(sender, "info-section", "title", title);
+    }
+
+    private void body(CommandSender sender, String text) {
+        plugin.messages().sendRaw(sender, "info-body", "text", text);
+    }
+
+    private void divider(CommandSender sender) {
+        plugin.messages().sendRaw(sender, "info-divider");
+    }
+
+    private void levelLine(CommandSender sender, int level, EnchantDefinition definition) {
+        List<String> description = definition.descriptionAt(level);
+        String text = description.isEmpty() ? "<dark_gray>-" : String.join(" <dark_gray>· <gray>", description);
+        plugin.messages().sendRaw(sender, "info-level",
+                "level", RomanNumerals.toRoman(level) + " <dark_gray>(" + level + " 级)",
+                "text", text);
     }
 
     private void apply(CommandSender sender, String[] args) {

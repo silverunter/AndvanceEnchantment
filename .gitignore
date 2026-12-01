@@ -11,6 +11,7 @@ target/
 .test/*
 !.test/LoadTest.java
 !.test/ChainTest.java
+!.test/UiTest.java
 !.test/run-tests.sh
 
 # IDE

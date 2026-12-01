@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 离线回归测试：R1 配置校验/原子重载 + R2 执行链语义
+# 离线回归测试：R1 配置校验/原子重载 + R2 执行链语义 + UI 文案/排版
 # 用法： .test/run-tests.sh
 set -u
 
@@ -39,7 +39,7 @@ mkdir -p "$OUT"
 
 echo "== 编译测试 =="
 "$JDK_BIN/javac" --release 21 -encoding UTF-8 -cp "$CP" -d "$OUT" \
-  .test/LoadTest.java .test/ChainTest.java || exit 1
+  .test/LoadTest.java .test/ChainTest.java .test/UiTest.java || exit 1
 
 echo "== R1 配置校验 =="
 "$JDK_BIN/java" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
@@ -48,5 +48,9 @@ echo "== R1 配置校验 =="
 echo "== R2 执行链 =="
 "$JDK_BIN/java" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
   -cp "$CP;$OUT" ChainTest || FAIL=1
+
+echo "== UI 文案与排版 =="
+"$JDK_BIN/java" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
+  -cp "$CP;$OUT" UiTest || FAIL=1
 
 exit "${FAIL:-0}"

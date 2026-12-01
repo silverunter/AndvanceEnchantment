@@ -65,4 +65,17 @@ public final class DisplayListener implements Listener {
             }
         }
     }
+
+    /**
+     * 配置重载后重刷在线玩家的背包 Lore（含护甲与副手），
+     * 避免改名/改稀有度后物品上还挂着旧文案。
+     */
+    public int refreshAll() {
+        int players = 0;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            refreshInventory(player.getInventory());
+            players++;
+        }
+        return players;
+    }
 }

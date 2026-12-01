@@ -12,16 +12,21 @@ import com.silverenchant.config.PluginConfig;
 import com.silverenchant.effect.EffectRegistry;
 import com.silverenchant.enchant.EnchantManager;
 import com.silverenchant.enchant.EnchantService;
+import com.silverenchant.enchant.LoadResult;
 import com.silverenchant.enchant.RarityRegistry;
 import com.silverenchant.gui.GuiListener;
 import com.silverenchant.listener.DisplayListener;
 import com.silverenchant.listener.DragDropListener;
 import com.silverenchant.listener.TriggerListener;
+import com.silverenchant.validation.Issue;
+import com.silverenchant.validation.ValidationReport;
 import org.bukkit.NamespacedKey;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 
 public final class SilverEnchantments extends JavaPlugin {
@@ -39,12 +44,23 @@ public final class SilverEnchantments extends JavaPlugin {
             "weaken.yml"
     );
 
+    /**
+     * 一次重载的结果。
+     *
+     * @param accepted     是否整体通过校验并已生效
+     * @param report       完整问题清单（含稀有度与附魔两部分）
+     * @param enchantCount 重载后实际生效的附魔数量（失败时是旧快照的数量）
+     */
+    public record ReloadOutcome(boolean accepted, ValidationReport report, int enchantCount) {
+    }
+
     private static SilverEnchantments instance;
 
     private PluginConfig config;
     private Messages messages;
     private EnchantManager enchants;
     private EnchantService service;
+    private DisplayListener displayListener;
     private NamespacedKey customTradesKey;
 
     @Override
@@ -57,10 +73,22 @@ public final class SilverEnchantments extends JavaPlugin {
 
         EffectRegistry.init();
         ConditionRegistry.init();
-        RarityRegistry.load(this);
 
-        enchants = new EnchantManager(this);
-        enchants.load();
+        enchants = new EnchantManager(this.getLogger(),
+                new File(getDataFolder(), "enchants"),
+                name -> saveResource("enchants/" + name, false));
+        enchants.ensureDefaults(DEFAULT_ENCHANTS);
+        enchants.warnLegacy(getDataFolder());
+
+        List<Issue> issues = new ArrayList<>();
+        RarityRegistry.Snapshot rarities = RarityRegistry.read(new File(getDataFolder(), "rarities.yml"), issues);
+        if (rarities == null) {
+            getLogger().severe("rarities.yml 无法解析，本次启动使用内置默认稀有度");
+            rarities = RarityRegistry.defaults();
+        }
+        RarityRegistry.apply(rarities);
+        enchants.log(new ValidationReport(issues));
+        enchants.load(rarities.values(), rarities.fallback());
 
         service = new EnchantService(this);
         customTradesKey = new NamespacedKey(this, "custom_trades");
@@ -81,11 +109,54 @@ public final class SilverEnchantments extends JavaPlugin {
         instance = null;
     }
 
-    public void reload() {
+    /**
+     * 全量重载：先把 rarities.yml 与 enchants/ 全部读成候选快照并校验，
+     * 任何一处有错误都不动运行中的配置；全部通过才一次性替换。
+     */
+    public ReloadOutcome reload() {
+        List<Issue> issues = new ArrayList<>();
+        RarityRegistry.Snapshot rarities = RarityRegistry.read(new File(getDataFolder(), "rarities.yml"), issues);
+        if (rarities == null) {
+            ValidationReport report = new ValidationReport(issues);
+            return reject(report);
+        }
+
+        LoadResult enchantsResult = enchants.prepare(rarities.values(), rarities.fallback());
+        issues.addAll(enchantsResult.report().issues());
+        ValidationReport report = new ValidationReport(issues);
+        if (report.hasErrors()) {
+            return reject(report);
+        }
+
+        RarityRegistry.apply(rarities);
+        enchants.commit(enchantsResult);
         config.load();
         messages.load();
-        RarityRegistry.load(this);
-        enchants.load();
+        enchants.log(report);
+        if (displayListener != null) {
+            displayListener.refreshAll();
+        }
+        return new ReloadOutcome(true, report, enchants.size());
+    }
+
+    private ReloadOutcome reject(ValidationReport report) {
+        enchants.log(report);
+        getLogger().severe("配置重载被拒绝：" + report.summary()
+                + "，运行中的配置保持不变（" + enchants.size() + " 个附魔）");
+        return new ReloadOutcome(false, report, enchants.size());
+    }
+
+    /**
+     * 干跑：只解析与校验，不改变任何运行状态。
+     */
+    public ValidationReport validateConfig() {
+        List<Issue> issues = new ArrayList<>();
+        RarityRegistry.Snapshot rarities = RarityRegistry.read(new File(getDataFolder(), "rarities.yml"), issues);
+        if (rarities == null) {
+            return new ValidationReport(issues);
+        }
+        issues.addAll(enchants.prepare(rarities.values(), rarities.fallback()).report().issues());
+        return new ValidationReport(issues);
     }
 
     private void registerListeners() {
@@ -95,7 +166,8 @@ public final class SilverEnchantments extends JavaPlugin {
         registerListener(new LootListener(this));
         registerListener(new AnvilListener(this));
         registerListener(new DragDropListener(this));
-        registerListener(new DisplayListener(this));
+        displayListener = new DisplayListener(this);
+        registerListener(displayListener);
         registerListener(new GuiListener());
     }
 

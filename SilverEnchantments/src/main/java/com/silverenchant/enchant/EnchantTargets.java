@@ -16,30 +16,22 @@ import java.util.Set;
  *
  * <p>targets 支持类别（SWORD / AXE / HELMET / WEAPON / ARMOR / ALL …）、
  * 原版物品标签以及具体 Material 名。</p>
+ *
+ * <p>注意：类别到 {@link Tag} 的解析放在方法内部按需触发，而不是静态字段。
+ * 这样加载期的校验不需要服务端注册表，只有真正用到类别时才触碰 Tag。</p>
  */
 public final class EnchantTargets {
 
-    private static final Map<String, List<Tag<Material>>> CATEGORY_TAGS = Map.of(
-            "SWORD", List.of(Tag.ITEMS_SWORDS),
-            "AXE", List.of(Tag.ITEMS_AXES),
-            "PICKAXE", List.of(Tag.ITEMS_PICKAXES),
-            "SHOVEL", List.of(Tag.ITEMS_SHOVELS),
-            "HOE", List.of(Tag.ITEMS_HOES),
-            "HELMET", List.of(Tag.ITEMS_HEAD_ARMOR),
-            "CHESTPLATE", List.of(Tag.ITEMS_CHEST_ARMOR),
-            "LEGGINGS", List.of(Tag.ITEMS_LEG_ARMOR),
-            "BOOTS", List.of(Tag.ITEMS_FOOT_ARMOR)
-    );
+    /** 解析结果：可用材料集合 + 无法识别的条目（供加载期校验定位拼写错误）。 */
+    public record ParsedTargets(Set<Material> materials, List<String> unknown) {
+    }
 
-    private static final Map<String, List<Material>> CATEGORY_MATERIALS = Map.of(
-            "BOW", List.of(Material.BOW),
-            "CROSSBOW", List.of(Material.CROSSBOW),
-            "TRIDENT", List.of(Material.TRIDENT),
-            "MACE", List.of(Material.MACE),
-            "SHIELD", List.of(Material.SHIELD),
-            "ELYTRA", List.of(Material.ELYTRA),
-            "FISHING_ROD", List.of(Material.FISHING_ROD)
-    );
+    private static final List<String> TAG_CATEGORIES = List.of(
+            "SWORD", "AXE", "PICKAXE", "SHOVEL", "HOE",
+            "HELMET", "CHESTPLATE", "LEGGINGS", "BOOTS");
+
+    private static final List<String> ITEM_CATEGORIES = List.of(
+            "BOW", "CROSSBOW", "TRIDENT", "MACE", "SHIELD", "ELYTRA", "FISHING_ROD");
 
     private static final Map<String, String> LABELS = Map.ofEntries(
             Map.entry("SWORD", "剑"),
@@ -63,10 +55,15 @@ public final class EnchantTargets {
     private EnchantTargets() {
     }
 
-    public static Set<Material> parse(List<String> entries) {
+    /**
+     * 解析并保留无法识别的条目。调用方（加载校验）据此报错，
+     * 避免 {@code targets: [SOWRD]} 这类拼写错误被静默降级成默认武器。
+     */
+    public static ParsedTargets parseDetailed(List<String> entries) {
         Set<Material> materials = EnumSet.noneOf(Material.class);
-        if (entries == null || entries.isEmpty()) {
-            return weaponTargets();
+        List<String> unknown = new ArrayList<>();
+        if (entries == null) {
+            return new ParsedTargets(materials, unknown);
         }
 
         for (String raw : entries) {
@@ -74,68 +71,43 @@ public final class EnchantTargets {
                 continue;
             }
             String key = raw.trim().toUpperCase(Locale.ROOT);
-            switch (key) {
-                case "WEAPON" -> materials.addAll(weaponTargets());
-                case "ARMOR" -> materials.addAll(armorTargets());
-                case "TOOL" -> {
-                    materials.addAll(Tag.ITEMS_PICKAXES.getValues());
-                    materials.addAll(Tag.ITEMS_SHOVELS.getValues());
-                    materials.addAll(Tag.ITEMS_HOES.getValues());
-                }
-                case "RANGED" -> {
-                    materials.add(Material.BOW);
-                    materials.add(Material.CROSSBOW);
-                    materials.add(Material.TRIDENT);
-                }
-                case "ALL" -> {
-                    for (Material material : Material.values()) {
-                        if (material.isItem() && !material.isAir()) {
-                            materials.add(material);
-                        }
-                    }
-                }
-                default -> {
-                    List<Tag<Material>> tags = CATEGORY_TAGS.get(key);
-                    if (tags != null) {
-                        for (Tag<Material> tag : tags) {
-                            materials.addAll(tag.getValues());
-                        }
-                        continue;
-                    }
-                    List<Material> singles = CATEGORY_MATERIALS.get(key);
-                    if (singles != null) {
-                        materials.addAll(singles);
-                        continue;
-                    }
-                    Material material = Material.matchMaterial(key);
-                    if (material != null && material.isItem()) {
-                        materials.add(material);
-                    }
-                }
+            if (addCategory(key, materials)) {
+                continue;
+            }
+            Material material = Material.matchMaterial(key);
+            if (material != null) {
+                materials.add(material);
+            } else {
+                unknown.add(raw.trim());
             }
         }
+        return new ParsedTargets(materials, unknown);
+    }
 
-        return materials.isEmpty() ? weaponTargets() : materials;
+    public static Set<Material> parse(List<String> entries) {
+        if (entries == null || entries.isEmpty()) {
+            return weaponTargets();
+        }
+        ParsedTargets parsed = parseDetailed(entries);
+        return parsed.materials().isEmpty() ? weaponTargets() : parsed.materials();
     }
 
     public static List<String> describe(Set<Material> targets) {
         Set<String> labels = new LinkedHashSet<>();
         Set<Material> remaining = targets.isEmpty() ? EnumSet.noneOf(Material.class) : EnumSet.copyOf(targets);
 
-        for (Map.Entry<String, List<Tag<Material>>> entry : CATEGORY_TAGS.entrySet()) {
-            Set<Material> values = new LinkedHashSet<>();
-            for (Tag<Material> tag : entry.getValue()) {
-                values.addAll(tag.getValues());
-            }
+        for (String category : TAG_CATEGORIES) {
+            Set<Material> values = categoryMaterials(category);
             if (!values.isEmpty() && remaining.containsAll(values)) {
-                labels.add(LABELS.getOrDefault(entry.getKey(), entry.getKey()));
+                labels.add(LABELS.getOrDefault(category, category));
                 remaining.removeAll(values);
             }
         }
-        for (Map.Entry<String, List<Material>> entry : CATEGORY_MATERIALS.entrySet()) {
-            if (remaining.containsAll(entry.getValue())) {
-                labels.add(LABELS.getOrDefault(entry.getKey(), entry.getKey()));
-                remaining.removeAll(entry.getValue());
+        for (String category : ITEM_CATEGORIES) {
+            Set<Material> values = categoryMaterials(category);
+            if (!values.isEmpty() && remaining.containsAll(values)) {
+                labels.add(LABELS.getOrDefault(category, category));
+                remaining.removeAll(values);
             }
         }
         for (Material material : remaining) {
@@ -145,19 +117,69 @@ public final class EnchantTargets {
         return new ArrayList<>(labels);
     }
 
+    /** 类别 → 材料集合；不认识的类别返回空集合。 */
+    public static Set<Material> categoryMaterials(String category) {
+        Set<Material> materials = EnumSet.noneOf(Material.class);
+        addCategory(category == null ? "" : category.trim().toUpperCase(Locale.ROOT), materials);
+        return materials;
+    }
+
+    private static boolean addCategory(String key, Set<Material> output) {
+        switch (key) {
+            case "SWORD" -> output.addAll(Tag.ITEMS_SWORDS.getValues());
+            case "AXE" -> output.addAll(Tag.ITEMS_AXES.getValues());
+            case "PICKAXE" -> output.addAll(Tag.ITEMS_PICKAXES.getValues());
+            case "SHOVEL" -> output.addAll(Tag.ITEMS_SHOVELS.getValues());
+            case "HOE" -> output.addAll(Tag.ITEMS_HOES.getValues());
+            case "HELMET" -> output.addAll(Tag.ITEMS_HEAD_ARMOR.getValues());
+            case "CHESTPLATE" -> output.addAll(Tag.ITEMS_CHEST_ARMOR.getValues());
+            case "LEGGINGS" -> output.addAll(Tag.ITEMS_LEG_ARMOR.getValues());
+            case "BOOTS" -> output.addAll(Tag.ITEMS_FOOT_ARMOR.getValues());
+            case "WEAPON" -> {
+                output.addAll(Tag.ITEMS_SWORDS.getValues());
+                output.addAll(Tag.ITEMS_AXES.getValues());
+            }
+            case "ARMOR" -> {
+                output.addAll(Tag.ITEMS_HEAD_ARMOR.getValues());
+                output.addAll(Tag.ITEMS_CHEST_ARMOR.getValues());
+                output.addAll(Tag.ITEMS_LEG_ARMOR.getValues());
+                output.addAll(Tag.ITEMS_FOOT_ARMOR.getValues());
+            }
+            case "TOOL" -> {
+                output.addAll(Tag.ITEMS_PICKAXES.getValues());
+                output.addAll(Tag.ITEMS_SHOVELS.getValues());
+                output.addAll(Tag.ITEMS_HOES.getValues());
+            }
+            case "RANGED" -> {
+                output.add(Material.BOW);
+                output.add(Material.CROSSBOW);
+                output.add(Material.TRIDENT);
+            }
+            case "ALL" -> {
+                for (Material material : Material.values()) {
+                    if (material.isItem() && !material.isAir()) {
+                        output.add(material);
+                    }
+                }
+            }
+            case "BOW" -> output.add(Material.BOW);
+            case "CROSSBOW" -> output.add(Material.CROSSBOW);
+            case "TRIDENT" -> output.add(Material.TRIDENT);
+            case "MACE" -> output.add(Material.MACE);
+            case "SHIELD" -> output.add(Material.SHIELD);
+            case "ELYTRA" -> output.add(Material.ELYTRA);
+            case "FISHING_ROD" -> output.add(Material.FISHING_ROD);
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static Set<Material> weaponTargets() {
         Set<Material> materials = EnumSet.noneOf(Material.class);
         materials.addAll(Tag.ITEMS_SWORDS.getValues());
         materials.addAll(Tag.ITEMS_AXES.getValues());
-        return materials;
-    }
-
-    private static Set<Material> armorTargets() {
-        Set<Material> materials = EnumSet.noneOf(Material.class);
-        materials.addAll(Tag.ITEMS_HEAD_ARMOR.getValues());
-        materials.addAll(Tag.ITEMS_CHEST_ARMOR.getValues());
-        materials.addAll(Tag.ITEMS_LEG_ARMOR.getValues());
-        materials.addAll(Tag.ITEMS_FOOT_ARMOR.getValues());
         return materials;
     }
 }

@@ -1,0 +1,109 @@
+package com.silverenchant.validation;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * 效果 / 条件的参数签名表。
+ *
+ * <p>只用于加载期校验：数值型参数可以是数字或表达式（会尝试编译并求值），
+ * 文本型参数不能是列表/映射，未知参数只报警告（保留前向兼容）。
+ * 新增效果或条件时必须在这里登记，否则启动时会在控制台提示漏登记。</p>
+ */
+public final class ArgSchemas {
+
+    public enum Kind {
+        /** 数字或表达式。 */
+        NUMBER,
+        /** 枚举名、ID、音效/粒子名之类的纯文本。 */
+        TEXT,
+        /** 布尔值。 */
+        BOOL,
+        /** 字符串列表，也接受逗号分隔的单个字符串。 */
+        LIST
+    }
+
+    private static final Map<String, Map<String, Kind>> EFFECTS = new LinkedHashMap<>();
+    private static final Map<String, Map<String, Kind>> CONDITIONS = new LinkedHashMap<>();
+
+    static {
+        effect("damage_multiplier", Map.of("multiplier", Kind.NUMBER));
+        effect("damage_add", Map.of("amount", Kind.NUMBER));
+        effect("damage_reduction", Map.of("percent", Kind.NUMBER));
+        effect("absorb", Map.of("amount", Kind.NUMBER, "max-percent", Kind.NUMBER));
+        effect("potion_effect", Map.of(
+                "effect", Kind.TEXT,
+                "target", Kind.TEXT,
+                "duration", Kind.NUMBER,
+                "amplifier", Kind.NUMBER,
+                "ambient", Kind.BOOL,
+                "particles", Kind.BOOL));
+        effect("ignite", Map.of("target", Kind.TEXT, "ticks", Kind.NUMBER));
+        effect("lightning", Map.of("effect-only", Kind.BOOL, "damage", Kind.NUMBER));
+        effect("explosion", Map.of("power", Kind.NUMBER, "damage", Kind.NUMBER));
+        effect("life_steal", Map.of("percent", Kind.NUMBER));
+        effect("heal", Map.of("amount", Kind.NUMBER));
+        effect("xp", Map.of("multiplier", Kind.NUMBER, "amount", Kind.NUMBER));
+        effect("drop_multiplier", Map.of("multiplier", Kind.NUMBER));
+        effect("knockback", Map.of("strength", Kind.NUMBER, "vertical", Kind.NUMBER));
+        effect("durability", Map.of("chance", Kind.NUMBER));
+        effect("sound", Map.of("sound", Kind.TEXT, "volume", Kind.NUMBER, "pitch", Kind.NUMBER));
+        effect("particle", Map.of(
+                "particle", Kind.TEXT,
+                "count", Kind.NUMBER,
+                "offset", Kind.NUMBER,
+                "extra", Kind.NUMBER));
+
+        condition("chance", Map.of("chance", Kind.NUMBER));
+        condition("permission", Map.of("permission", Kind.TEXT));
+        condition("world", Map.of("worlds", Kind.LIST, "world", Kind.LIST));
+        condition("time", Map.of("min", Kind.NUMBER, "max", Kind.NUMBER));
+        condition("weather", Map.of("type", Kind.TEXT));
+        condition("sneaking", Map.of("value", Kind.BOOL));
+        condition("sprinting", Map.of("value", Kind.BOOL));
+        condition("health", Map.of("above", Kind.NUMBER, "below", Kind.NUMBER));
+        condition("food", Map.of("above", Kind.NUMBER, "below", Kind.NUMBER));
+        condition("target-type", Map.of("types", Kind.LIST));
+        condition("has-potion-effect", Map.of("effect", Kind.TEXT, "target", Kind.TEXT));
+        condition("on-fire", Map.of("target", Kind.TEXT));
+        condition("block-type", Map.of("blocks", Kind.LIST));
+        condition("y-level", Map.of("above", Kind.NUMBER, "below", Kind.NUMBER));
+    }
+
+    private ArgSchemas() {
+    }
+
+    private static void effect(String id, Map<String, Kind> args) {
+        EFFECTS.put(id, Collections.unmodifiableMap(new LinkedHashMap<>(args)));
+    }
+
+    private static void condition(String id, Map<String, Kind> args) {
+        CONDITIONS.put(id, Collections.unmodifiableMap(new LinkedHashMap<>(args)));
+    }
+
+    /** 返回该效果的参数签名，未知效果返回空表。 */
+    public static Map<String, Kind> effect(String id) {
+        if (id == null) {
+            return Map.of();
+        }
+        return EFFECTS.getOrDefault(id.toLowerCase(Locale.ROOT), Map.of());
+    }
+
+    /** 返回该条件的参数签名，未知条件返回空表。 */
+    public static Map<String, Kind> condition(String id) {
+        if (id == null) {
+            return Map.of();
+        }
+        return CONDITIONS.getOrDefault(id.toLowerCase(Locale.ROOT), Map.of());
+    }
+
+    public static boolean knowsEffect(String id) {
+        return id != null && EFFECTS.containsKey(id.toLowerCase(Locale.ROOT));
+    }
+
+    public static boolean knowsCondition(String id) {
+        return id != null && CONDITIONS.containsKey(id.toLowerCase(Locale.ROOT));
+    }
+}

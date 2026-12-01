@@ -586,8 +586,8 @@ const STATUS = {
 
 /* 代码现状：依据 v2.0 源码核对，弥补原文档「未审查源码」的空白 */
 const NOW = {
-  R0:  {lvl:"partial", text:"27 项断言已在本机 Paper 1.21.4 测试服跑通（27 passed / 0 failed）；GUI 三页与拖放仍未真人验证；README 与迁移说明缺失。"},
-  R1:  {lvl:"none",    text:"真实缺陷：EnchantManager.load() 先 enchants.clear() 再逐个解析，任一文件异常即丢失旧快照；除重复 ID 外无类型/范围/循环校验。"},
+  R0:  {lvl:"partial", text:"离线回归 52 项断言全绿（.test/LoadTest.java，覆盖解析/校验/原子重载/随包 9 个附魔自检）；v2.0 的 27 项服务端断言需重起 Paper 测试服才能复跑；GUI 三页与拖放仍未真人验证。"},
+  R1:  {lvl:"partial", text:"v2.0.1 已重写为「旁路构建候选快照 + 校验 → 一次性替换」：id/重复/别名、max-level、targets、rarity、效果与条件 ID、触发器名、参数类型与未知参数、表达式语法/循环引用/NaN 均有校验，报错带文件+键位；rarities.yml 同批原子提交；非法配置整体拒绝并保留旧快照，新增 /se validate 干跑。待办：延迟任务与状态的处置策略要等 R4/R7 落地。"},
   R2:  {lvl:"partial", text:"TriggerListener 有 BUSY（UUID 级）防同玩家重入，但没有链路 ID、深度与预算；衍生伤害仍可能再次触发。"},
   R3:  {lvl:"partial", text:"Expressions 已用 ConcurrentHashMap 缓存编译结果；缺的是按触发器索引附魔与耗时/分配度量。"},
   R4:  {lvl:"none",    text:"无状态与冷却系统，效果只能即时生效，无法表达层数、充能与持续时间。"},

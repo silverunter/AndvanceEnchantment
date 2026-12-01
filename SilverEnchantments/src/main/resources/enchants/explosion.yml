@@ -38,8 +38,6 @@ effects:
     triggers: [melee_attack]
     power: "%power%"
     damage: "%damage%"
-    # 爆炸只做视觉与范围伤害，不会破坏地形
-    break-blocks: false
     conditions:
       - id: chance
         chance: "%chance% / 100"

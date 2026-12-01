@@ -40,12 +40,25 @@ mvn clean package
 
 > 注意：`pom.xml` 中资源的 filtering 必须保持关闭，否则 `%level%` 这类占位符会被 Maven 在打包阶段替换掉。
 
+## 测试
+
+离线回归测试不需要启动服务端（覆盖解析、校验、原子重载、随包配置自检）：
+
+```bash
+.test/run-tests.sh
+# 输出 passed / failed 统计，全绿时退出码为 0
+```
+
+测试用例在 `.test/LoadTest.java`，用临时目录构造合法与非法配置，断言「非法配置被拒绝且旧快照仍然生效」。
+需要真人客户端的部分（三个 GUI 页面、拖放附魔）不在自动化范围内。
+
 ## 目录结构
 
 ```
 src/main/java/com/silverenchant/
-├── SilverEnchantments.java   插件主类，装配与重载
-├── enchant/                  附魔定义、加载、PDC 读写、附魔/移除服务
+├── SilverEnchantments.java   插件主类，装配与原子重载
+├── enchant/                  附魔定义、EnchantLoader（解析+校验）、不可变快照、PDC 读写、附魔/移除服务
+├── validation/               问题清单（Issue/ValidationReport）与效果/条件参数签名表
 ├── expression/               表达式编译、求值与缓存
 ├── effect/                   触发器上下文、效果参数解析、效果注册表
 ├── condition/                条件注册表
@@ -118,8 +131,52 @@ src/main/java/com/silverenchant/
 | `/se apply <id> [等级]` | `silverenchant.admin` | 给主手物品附加 |
 | `/se remove <id\|all>` | `silverenchant.admin` | 移除附魔 |
 | `/se give <玩家> <id> [等级] [数量]` | `silverenchant.admin` | 发放附魔书 |
-| `/se reload` | `silverenchant.admin` | 热重载配置 |
+| `/se reload` | `silverenchant.admin` | 热重载配置，校验不通过时保留旧配置 |
+| `/se validate` | `silverenchant.admin` | 只校验不生效（干跑） |
 | `/enchanthelp` | `silverenchant.use` | 帮助 |
+
+## 配置校验与热重载
+
+加载分成三步，**任何一步失败都不会影响正在运行的配置**：
+
+1. `EnchantLoader` 在旁路把 `enchants/**.yml` 全部读成一份候选快照，同时收集问题清单；
+2. 校验通过后，才把 `rarities.yml` 与附魔快照一次性替换引用（`volatile` 写，读者永远看到自洽数据）；
+3. 重载成功后会重刷在线玩家背包 Lore（含护甲与副手），旧物品上的文案不会停在旧版本。
+
+> v2.0 的实现是「先 `clear()` 再逐个解析」，中途一个文件出错就会丢掉整份旧配置；v2.0.1 换成上面的原子方案，这个缺陷已修复。
+
+### 被当作错误的配置（会让整次加载被拒绝）
+
+| 类别 | 例子 |
+|---|---|
+| YAML | 文件语法错误、文件为空、根节点不是映射 |
+| 标识 | `id` 为空/含非法字符、ID 重复、别名与真实 ID 冲突 |
+| 数值 | `max-level` 不是 1–255 的整数、`weight` 为负、渠道 `min-level > max-level` |
+| 目标 | `targets: [SOWRD]` —— 拼写错误不再静默退化成「剑与斧」 |
+| 效果/条件/触发器 | `id` 拼错、写了未注册的触发器名 |
+| 参数类型 | 数值参数写成文本、布尔参数写成 `maybe`、给文本参数传列表 |
+| 表达式 | 语法错误、引用了不存在的占位符、占位符循环引用、结果为 `NaN`/`Infinity`（1 级与最高级各算一次） |
+
+### 只提示不阻断（警告）
+
+- 未知稀有度（回退到 `common`）、未知 `type`（回退到 `normal`）
+- 未知参数键（大概率是拼写错误，例如 `ammount`），会同时列出该效果支持的参数
+- `conflicts` 里引用了不存在的附魔
+- `id` 与文件名不一致、渠道最高等级超过附魔 `max-level`、没有配置任何效果
+
+输出格式带完整定位：`[错误] combat/lightning.yml @ effects[0].damage -> 表达式 '1 + ' 无法求值（第 1 级）: ...`。
+
+### 参数签名表
+
+`validation/ArgSchemas` 登记了每个效果/条件接受的参数与类型，加载期据此校验。
+新增效果或条件时必须同步登记，否则会被离线回归测试（`.test/LoadTest.java` 的 `schemaCoverage` 用例）拦下。
+
+### 当前未覆盖的部分
+
+- 效果的语义级范围校验（例如 `percent` 应在 0–1 之间）由各效果自身 `Math.max/min` 夹取，加载期不强制；
+- `targets` 里的类别（`SWORD`、`HELMET` 等）依赖服务端注册表，只能在真实服务端解析；
+- 延迟任务与战斗状态目前不存在（R4/R7 才引入）。届时的约定是：`EnchantManager.commit` 是唯一的重载入口，
+  需要先取消旧任务再替换快照，不允许绕过它修改运行数据。
 
 ## 从 v1 迁移
 

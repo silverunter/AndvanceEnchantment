@@ -36,6 +36,11 @@ public final class Messages {
         DEFAULTS.put("removed", "<yellow>已移除附魔 {name}<yellow>。");
         DEFAULTS.put("nothing-to-remove", "<red>该物品上没有 {name}。");
         DEFAULTS.put("reloaded", "<green>配置已重载，共加载 <white>{count}</white> 个附魔。");
+        DEFAULTS.put("reload-warnings", "<yellow>重载成功，但有 <white>{warnings}</white> 处警告：");
+        DEFAULTS.put("reload-failed", "<red>配置未重载：<white>{errors}</white> 处错误，运行中的配置保持不变（<white>{count}</white> 个附魔）。");
+        DEFAULTS.put("validate-ok", "<green>配置校验通过：<white>{count}</white> 个附魔，<white>{warnings}</white> 处警告。");
+        DEFAULTS.put("validate-failed", "<red>配置校验失败：<white>{errors}</white> 处错误，详见下列定位信息。");
+        DEFAULTS.put("issue-line", "<dark_gray>  • <gray>{issue}");
         DEFAULTS.put("gave", "<green>已给予 {player} {amount} 本 {name} <green>{level} 级附魔书。");
         DEFAULTS.put("book-given", "<green>已获得 {name} <green>{level} 级附魔书。");
         DEFAULTS.put("inventory-full", "<yellow>背包已满，附魔书已掉落在地上。");

@@ -9,6 +9,7 @@ import com.silverenchant.gui.EnchantBrowserGui;
 import com.silverenchant.gui.EquipmentGui;
 import com.silverenchant.text.Text;
 import com.silverenchant.util.ItemUtils;
+import com.silverenchant.validation.ValidationReport;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -25,7 +26,10 @@ import java.util.Locale;
 public final class SilverCommand implements TabExecutor {
 
     private static final List<String> SUBCOMMANDS = List.of(
-            "help", "list", "info", "apply", "remove", "give", "book", "equipment", "reload");
+            "help", "list", "info", "apply", "remove", "give", "book", "equipment", "reload", "validate");
+
+    /** 聊天栏里最多展示多少条配置问题，其余的写到控制台。 */
+    private static final int MAX_ISSUES_IN_CHAT = 5;
 
     private final SilverEnchantments plugin;
 
@@ -61,6 +65,7 @@ public final class SilverCommand implements TabExecutor {
             case "book" -> openBook(sender);
             case "equipment" -> openEquipment(sender);
             case "reload" -> reload(sender);
+            case "validate" -> validate(sender);
             default -> plugin.messages().send(sender, "usage", "usage", "/se help");
         }
         return true;
@@ -304,8 +309,47 @@ public final class SilverCommand implements TabExecutor {
             plugin.messages().send(sender, "no-permission");
             return;
         }
-        plugin.reload();
-        plugin.messages().send(sender, "reloaded", "count", plugin.enchants().size());
+        SilverEnchantments.ReloadOutcome outcome = plugin.reload();
+        if (!outcome.accepted()) {
+            plugin.messages().send(sender, "reload-failed",
+                    "errors", outcome.report().errorCount(),
+                    "count", outcome.enchantCount());
+            printIssues(sender, outcome.report());
+            return;
+        }
+        plugin.messages().send(sender, "reloaded", "count", outcome.enchantCount());
+        if (outcome.report().warningCount() > 0) {
+            plugin.messages().send(sender, "reload-warnings", "warnings", outcome.report().warningCount());
+            printIssues(sender, outcome.report());
+        }
+    }
+
+    /**
+     * 只校验不生效：适合改完配置先确认没问题再 reload。
+     */
+    private void validate(CommandSender sender) {
+        if (!sender.hasPermission("silverenchant.admin")) {
+            plugin.messages().send(sender, "no-permission");
+            return;
+        }
+        ValidationReport report = plugin.validateConfig();
+        if (report.hasErrors()) {
+            plugin.messages().send(sender, "validate-failed", "errors", report.errorCount());
+            printIssues(sender, report);
+            return;
+        }
+        plugin.messages().send(sender, "validate-ok",
+                "count", plugin.enchants().size(),
+                "warnings", report.warningCount());
+        if (report.warningCount() > 0) {
+            printIssues(sender, report);
+        }
+    }
+
+    private void printIssues(CommandSender sender, ValidationReport report) {
+        for (String line : report.lines(MAX_ISSUES_IN_CHAT)) {
+            plugin.messages().send(sender, "issue-line", "issue", line);
+        }
     }
 
     private void report(Player player, EnchantDefinition definition, int level,
@@ -382,7 +426,7 @@ public final class SilverCommand implements TabExecutor {
 
     private boolean allowed(CommandSender sender, String sub) {
         return switch (sub) {
-            case "apply", "remove", "give", "reload" -> sender.hasPermission("silverenchant.admin");
+            case "apply", "remove", "give", "reload", "validate" -> sender.hasPermission("silverenchant.admin");
             default -> sender.hasPermission("silverenchant.use");
         };
     }

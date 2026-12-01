@@ -228,6 +228,24 @@ public final class EnchantDefinition {
     }
 
     /**
+     * 计算单个自定义变量的值，异常（未定义、语法错误、循环引用）直接抛出。
+     *
+     * <p>{@link #variables(int)} 会把失败静默记成 0（战斗期不能让一个坏变量炸掉整条链路），
+     * 加载期校验需要真实原因，所以单独开这个入口。</p>
+     */
+    public double placeholderValue(String key, int level) {
+        String name = key == null ? "" : key.toLowerCase(Locale.ROOT);
+        if (!placeholders.containsKey(name)) {
+            throw new ExpressionException("未知占位符: %" + name + "%");
+        }
+        return resolvePlaceholder(name, level, new HashMap<>(), new HashSet<>());
+    }
+
+    public boolean hasPlaceholder(String key) {
+        return placeholders.containsKey(key == null ? "" : key.toLowerCase(Locale.ROOT));
+    }
+
+    /**
      * 惰性变量表：只有表达式真正引用到的占位符才会被求值，
      * 避免互相引用时无条件递归（旧实现会因此把数值全部算成 0）。
      */

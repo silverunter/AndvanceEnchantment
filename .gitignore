@@ -4,9 +4,13 @@ target/
 
 # 本地开发/测试工具（不纳入版本库）
 .tools/
-.test/
 .testserver/
 .workbuddy/
+
+# 测试脚本纳入版本库，临时产物不纳入
+.test/*
+!.test/LoadTest.java
+!.test/run-tests.sh
 
 # IDE
 .idea/

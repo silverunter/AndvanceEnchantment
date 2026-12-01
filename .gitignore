@@ -10,6 +10,7 @@ target/
 # 测试脚本纳入版本库，临时产物不纳入
 .test/*
 !.test/LoadTest.java
+!.test/ChainTest.java
 !.test/run-tests.sh
 
 # IDE

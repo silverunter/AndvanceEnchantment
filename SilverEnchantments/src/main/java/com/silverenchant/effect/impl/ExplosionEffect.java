@@ -53,7 +53,8 @@ public final class ExplosionEffect implements EnchantEffect {
                 push.normalize().multiply(0.3 * power).setY(0.25);
                 target.setVelocity(target.getVelocity().add(push));
             }
-            target.damage(amount, context.player());
+            // 走衍生链路：目标身上的受击附魔可以正常联动，但不会无限回环
+            context.damage(target, amount);
         }
     }
 }

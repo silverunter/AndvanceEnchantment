@@ -1,11 +1,14 @@
 package com.silverenchant.effect;
 
 import com.silverenchant.SilverEnchantments;
+import com.silverenchant.effect.chain.ChainContext;
+import com.silverenchant.effect.chain.ExecutionChain;
 import com.silverenchant.enchant.EnchantDefinition;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.LightningStrike;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
@@ -28,9 +31,21 @@ public final class EffectContext {
     private final int level;
     private final Trigger trigger;
     private final Event event;
+    private final ExecutionChain chain;
 
+    /**
+     * 兼容旧构造：没有显式链路时自建一条根链（预算与深度取默认值）。
+     * 插件内部统一走带 {@link ExecutionChain} 的重载，以共享同一条链的预算。
+     */
     public EffectContext(SilverEnchantments plugin, Player player, LivingEntity victim, ItemStack item,
                          EnchantDefinition enchant, int level, Trigger trigger, Event event) {
+        this(plugin, player, victim, item, enchant, level, trigger, event,
+                ExecutionChain.root(ExecutionChain.DEFAULT_MAX_DEPTH, ExecutionChain.DEFAULT_BUDGET));
+    }
+
+    public EffectContext(SilverEnchantments plugin, Player player, LivingEntity victim, ItemStack item,
+                         EnchantDefinition enchant, int level, Trigger trigger, Event event,
+                         ExecutionChain chain) {
         this.plugin = plugin;
         this.player = player;
         this.victim = victim;
@@ -39,6 +54,7 @@ public final class EffectContext {
         this.level = level;
         this.trigger = trigger;
         this.event = event;
+        this.chain = chain;
     }
 
     public SilverEnchantments plugin() {
@@ -71,6 +87,73 @@ public final class EffectContext {
 
     public Event event() {
         return event;
+    }
+
+    /** 当前执行链节点。 */
+    public ExecutionChain chain() {
+        return chain;
+    }
+
+    /**
+     * 本次触发是否由附魔自己造成（链深度 &gt; 0）。
+     * 效果/条件可以据此区分「玩家真的打了一下」和「附魔的二次伤害」。
+     */
+    public boolean derived() {
+        return chain.depth() > 0;
+    }
+
+    /**
+     * 附魔造成的伤害。会自动登记为当前链的衍生事件，
+     * 由子链路继续处理，深度超限时直接放弃这次伤害。
+     */
+    public void damage(LivingEntity target, double amount) {
+        if (target == null || target.isDead() || amount <= 0) {
+            return;
+        }
+        ExecutionChain child = chain.derive(enchant.id() + "@" + trigger.id() + ":damage");
+        if (child == null) {
+            debug("衍生伤害被链路上限拦截（depth=" + chain.depth() + "/" + chain.maxDepth() + "）");
+            return;
+        }
+        try (ChainContext.Scope ignored = ChainContext.derivedScope(child)) {
+            target.damage(amount, player);
+        }
+    }
+
+    /**
+     * 在派生作用域里执行一段可能间接造成伤害的逻辑（例如瞬间伤害药水）。
+     *
+     * @return {@code false} 表示链路深度已到上限，本次效果被拦下
+     */
+    public boolean runAsDerived(String cause, Runnable action) {
+        ExecutionChain child = chain.derive(enchant.id() + "@" + trigger.id() + ":" + cause);
+        if (child == null) {
+            debug("效果 " + cause + " 被链路上限拦截（depth=" + chain.depth() + "/" + chain.maxDepth() + "）");
+            return false;
+        }
+        try (ChainContext.Scope ignored = ChainContext.derivedScope(child)) {
+            action.run();
+        }
+        return true;
+    }
+
+    /**
+     * 召唤闪电。{@code real = true} 时会产生真实伤害，因此同样登记为衍生事件；
+     * 深度超限时降级为纯视觉效果，不阻断主流程。
+     */
+    public LightningStrike strikeLightning(boolean real) {
+        Location location = location();
+        if (!real) {
+            return world().strikeLightningEffect(location);
+        }
+        ExecutionChain child = chain.derive(enchant.id() + "@" + trigger.id() + ":lightning");
+        if (child == null) {
+            debug("真实闪电被链路上限拦截，降级为视觉效果（depth=" + chain.depth() + "）");
+            return world().strikeLightningEffect(location);
+        }
+        try (ChainContext.Scope ignored = ChainContext.derivedScope(child)) {
+            return world().strikeLightning(location);
+        }
     }
 
     public Map<String, Double> variables() {

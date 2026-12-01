@@ -52,6 +52,10 @@ public final class PluginConfig {
     private boolean dragDropEnabled;
     private int dragDropCostLevels;
 
+    private int chainMaxDepth;
+    private int chainEffectBudget;
+    private boolean chainAllowDerivedTriggers;
+
     public PluginConfig(JavaPlugin plugin) {
         this.plugin = plugin;
         load();
@@ -100,6 +104,14 @@ public final class PluginConfig {
 
         dragDropEnabled = config.getBoolean("drag-and-drop.enabled", false);
         dragDropCostLevels = Math.max(0, config.getInt("drag-and-drop.cost-levels", 1));
+
+        chainMaxDepth = clampInt(config.getInt("chain.max-depth", 2), 0, 8);
+        chainEffectBudget = clampInt(config.getInt("chain.effect-budget", 128), 1, 4096);
+        chainAllowDerivedTriggers = config.getBoolean("chain.allow-derived-triggers", true);
+    }
+
+    private static int clampInt(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     private static double clamp(double value, double min, double max) {
@@ -232,5 +244,20 @@ public final class PluginConfig {
 
     public int dragDropCostLevels() {
         return dragDropCostLevels;
+    }
+
+    /** 衍生事件的深度上限：0 = 附魔不能造成二次触发，1 = 只允许一层衍生。 */
+    public int chainMaxDepth() {
+        return chainMaxDepth;
+    }
+
+    /** 单条触发链最多执行多少次效果，兜住宽链表。 */
+    public int chainEffectBudget() {
+        return chainEffectBudget;
+    }
+
+    /** 附魔造成的伤害是否还能触发附魔。 */
+    public boolean chainAllowDerivedTriggers() {
+        return chainAllowDerivedTriggers;
     }
 }

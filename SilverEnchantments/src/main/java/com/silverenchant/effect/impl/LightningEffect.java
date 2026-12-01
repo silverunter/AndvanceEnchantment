@@ -16,15 +16,12 @@ public final class LightningEffect implements EnchantEffect {
     public void execute(EffectContext context, Args args) {
         Location location = context.location();
         boolean effectOnly = args.bool("effect-only", true);
-        if (effectOnly) {
-            context.world().strikeLightningEffect(location);
-        } else {
-            context.world().strikeLightning(location);
-        }
+        // 真实闪电会伤及周围实体，必须走衍生链路；超限时自动降级为纯效果
+        context.strikeLightning(!effectOnly);
 
         double damage = args.number("damage", 0);
-        if (damage > 0 && context.victim() != null) {
-            context.victim().damage(damage, context.player());
+        if (damage > 0) {
+            context.damage(context.victim(), damage);
         }
     }
 }

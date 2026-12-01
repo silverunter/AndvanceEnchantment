@@ -393,7 +393,7 @@ const TASKS = [
     risk:"重载时旧延迟任务与状态如何处理必须明确，不得隐式清空玩家数据。"
   },
   {
-    id:"R2", title:"触发链与递归保护", phase:"S2", priority:"P0", deps:["R0"], version:"2.0.1",
+    id:"R2", title:"触发链与递归保护", phase:"S2", priority:"P0", deps:["R0"], version:"2.0.2",
     goal:"防止吸血、闪电、额外伤害等效果相互触发造成死循环。",
     items:[
       "统一执行上下文：触发链 ID、来源、深度、目标、效果执行预算",
@@ -586,9 +586,9 @@ const STATUS = {
 
 /* 代码现状：依据 v2.0 源码核对，弥补原文档「未审查源码」的空白 */
 const NOW = {
-  R0:  {lvl:"partial", text:"离线回归 52 项断言全绿（.test/LoadTest.java，覆盖解析/校验/原子重载/随包 9 个附魔自检）；v2.0 的 27 项服务端断言需重起 Paper 测试服才能复跑；GUI 三页与拖放仍未真人验证。"},
+  R0:  {lvl:"partial", text:"离线回归 55 项断言全绿（.test/LoadTest.java，覆盖解析/校验/原子重载/随包 9 个附魔自检），另有 R2 的 59 项链路断言（.test/ChainTest.java）；v2.0 的 27 项服务端断言需重起 Paper 测试服才能复跑；GUI 三页与拖放仍未真人验证。"},
   R1:  {lvl:"partial", text:"v2.0.1 已重写为「旁路构建候选快照 + 校验 → 一次性替换」：id/重复/别名、max-level、targets、rarity、效果与条件 ID、触发器名、参数类型与未知参数、表达式语法/循环引用/NaN 均有校验，报错带文件+键位；rarities.yml 同批原子提交；非法配置整体拒绝并保留旧快照，新增 /se validate 干跑。待办：延迟任务与状态的处置策略要等 R4/R7 落地。"},
-  R2:  {lvl:"partial", text:"TriggerListener 有 BUSY（UUID 级）防同玩家重入，但没有链路 ID、深度与预算；衍生伤害仍可能再次触发。"},
+  R2:  {lvl:"partial", text:"v2.0.2 用显式执行链取代 UUID 全局锁：每个原始事件一条链（链 ID + 深度 + 祖先路径 + 共享预算），附魔造成的伤害/真实闪电/药水压入衍生标记并继承父链；A→B→A 在祖先路径上中断，深度与预算可配置（chain.max-depth / effect-budget / allow-derived-triggers）。离线 59 项断言覆盖成环、上限、跨线程预算与异常释放；真实战斗中「合法连锁不被误杀」仍需实机验证。"},
   R3:  {lvl:"partial", text:"Expressions 已用 ConcurrentHashMap 缓存编译结果；缺的是按触发器索引附魔与耗时/分配度量。"},
   R4:  {lvl:"none",    text:"无状态与冷却系统，效果只能即时生效，无法表达层数、充能与持续时间。"},
   R5:  {lvl:"none",    text:"Trigger 是 6 值固定枚举（MELEE_ATTACK / PROJECTILE_HIT / TAKE_DAMAGE / KILL_ENTITY / BLOCK_BREAK / ITEM_DAMAGE）。"},

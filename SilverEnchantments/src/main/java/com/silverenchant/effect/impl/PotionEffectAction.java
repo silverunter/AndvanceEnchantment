@@ -25,10 +25,8 @@ public final class PotionEffectAction implements EnchantEffect {
 
         String targetName = args.string("target", "victim");
         LivingEntity target = "self".equalsIgnoreCase(targetName) ? context.player() : context.victim();
-        if (target == null) {
-            target = context.player();
-        }
-        if (target.isDead()) {
+        LivingEntity recipient = target == null ? context.player() : target;
+        if (recipient.isDead()) {
             return;
         }
 
@@ -36,6 +34,8 @@ public final class PotionEffectAction implements EnchantEffect {
         int amplifier = Math.max(0, args.integer("amplifier", 0));
         boolean ambient = args.bool("ambient", false);
         boolean particles = args.bool("particles", true);
-        target.addPotionEffect(new PotionEffect(type, duration, amplifier, ambient, particles));
+        // 瞬间伤害类药水会直接产生伤害事件，放进衍生作用域，避免绕过链路保护
+        context.runAsDerived("potion", () ->
+                recipient.addPotionEffect(new PotionEffect(type, duration, amplifier, ambient, particles)));
     }
 }

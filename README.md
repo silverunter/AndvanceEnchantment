@@ -33,7 +33,7 @@ effects:
 ```bash
 cd SilverEnchantments
 mvn clean package
-# 产物：target/SilverEnchantments-2.0.0.jar
+# 产物：target/SilverEnchantments-2.0.2.jar
 ```
 
 把 jar 丢进 `plugins/` 重启即可。首次启动会生成 `config.yml`、`messages.yml`、`rarities.yml` 与 `enchants/` 下的 9 个示例附魔。
@@ -42,15 +42,19 @@ mvn clean package
 
 ## 测试
 
-离线回归测试不需要启动服务端（覆盖解析、校验、原子重载、随包配置自检）：
+离线回归测试不需要启动服务端，两套一起跑：
 
 ```bash
 .test/run-tests.sh
-# 输出 passed / failed 统计，全绿时退出码为 0
+# R1 配置校验：passed 55
+# R2 执行链：  passed 59
+# 全绿时退出码为 0
 ```
 
-测试用例在 `.test/LoadTest.java`，用临时目录构造合法与非法配置，断言「非法配置被拒绝且旧快照仍然生效」。
-需要真人客户端的部分（三个 GUI 页面、拖放附魔）不在自动化范围内。
+- `.test/LoadTest.java`：用临时目录构造合法与非法配置，断言「非法配置被拒绝且旧快照仍然生效」，并自检随包 9 个附魔。
+- `.test/ChainTest.java`：执行链语义（成环拦截、深度上限、共享预算、线程上下文释放、异常路径清理）。
+
+需要真人客户端的部分（三个 GUI 页面、拖放附魔、真实战斗中的链路表现）不在自动化范围内。
 
 ## 目录结构
 
@@ -60,7 +64,7 @@ src/main/java/com/silverenchant/
 ├── enchant/                  附魔定义、EnchantLoader（解析+校验）、不可变快照、PDC 读写、附魔/移除服务
 ├── validation/               问题清单（Issue/ValidationReport）与效果/条件参数签名表
 ├── expression/               表达式编译、求值与缓存
-├── effect/                   触发器上下文、效果参数解析、效果注册表
+├── effect/                   触发器上下文、效果参数解析、效果注册表、执行链（chain/）
 ├── condition/                条件注册表
 ├── listener/                 事件入口（触发分发、拖放、Lore 刷新）
 ├── acquisition/              附魔台 / 村民 / 战利品 / 铁砧
@@ -176,7 +180,40 @@ src/main/java/com/silverenchant/
 - 效果的语义级范围校验（例如 `percent` 应在 0–1 之间）由各效果自身 `Math.max/min` 夹取，加载期不强制；
 - `targets` 里的类别（`SWORD`、`HELMET` 等）依赖服务端注册表，只能在真实服务端解析；
 - 延迟任务与战斗状态目前不存在（R4/R7 才引入）。届时的约定是：`EnchantManager.commit` 是唯一的重载入口，
-  需要先取消旧任务再替换快照，不允许绕过它修改运行数据。
+  需要先取消旧任务再替换快照，不允许绕过它修改运行数据；延迟任务用 `ChainContext.run` 继承链路。
+
+## 触发链与递归保护
+
+v2.0.1 之前用的是「按玩家 UUID 的全局锁」：同一玩家只要有一条链在跑，后续所有触发一律丢弃。
+它既挡不住跨玩家的环（A 的爆炸打到 B，B 的护甲附魔再打回 A，锁只认识 A），
+也会误杀同一玩家在链路里的合法联动。
+
+v2.0.2 换成显式执行链（`effect/chain/`）：
+
+| 概念 | 行为 |
+|---|---|
+| 链 ID + 深度 | 每个原始事件一条链；附魔造成的伤害/真实闪电派生新节点，深度 +1 |
+| 祖先路径 | 每个附魔执行前登记 `附魔@触发器`，路径里已有的节点直接跳过（A→B→A 断在第二次 A） |
+| 共享预算 | 整条链共用 `chain.effect-budget` 次效果执行额度，一次爆炸命中 20 个目标也不会失控 |
+| 衍生标记 | 附魔调用 `context.damage()` / `strikeLightning(true)` / 药水时压栈，监听器据此继承父链而不是新开一条 |
+
+```yaml
+chain:
+  max-depth: 2                 # 0 = 附魔不再触发附魔；1 = 只允许一层联动
+  effect-budget: 128           # 单链最多执行多少次效果
+  allow-derived-triggers: true # 关掉后只有玩家真实出手才触发
+```
+
+取舍是**不禁止合法连锁**：爆炸伤到穿护甲的玩家，对方受击附魔照常生效（深度 1）；
+只有当它再打回去、且回到路径上已有的节点，或者深度超过上限时才停。
+单个效果抛异常只跳过该效果，不影响同链的其他附魔，链上下文照常释放。
+
+新增效果如果会间接造成伤害（例如给目标挂瞬间伤害药水），必须走
+`context.damage` / `context.runAsDerived` / `context.strikeLightning`，直接调 `target.damage()` 会绕过保护。
+
+延迟任务（R7）必须用 `ChainContext.run(chain, ...)` 把捕获到的链带进后续 tick，
+否则新 tick 的事件会被当作新的原始触发，绕过深度与预算。
+复活旧链前应先调用 `ExecutionChain.expired(ttlMillis)` 判断是否已经过期，避免把早已结束的战斗算进同一条链。
 
 ## 从 v1 迁移
 

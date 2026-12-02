@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 离线回归测试：R1 配置校验/原子重载 + R2 执行链语义 + UI 文案/排版 + R11 诊断统计 + R3 表达式 + R4 状态与冷却
+# 离线回归测试：R1 配置校验/原子重载 + R2 执行链语义 + UI 文案/排版 + R11 诊断统计 + R3 表达式 + R4 状态与冷却 + R6 目标选择
 # 用法： .test/run-tests.sh
 set -u
 
@@ -40,7 +40,7 @@ mkdir -p "$OUT"
 echo "== 编译测试 =="
 "$JDK_BIN/javac" --release 21 -encoding UTF-8 -cp "$CP" -d "$OUT" \
   .test/LoadTest.java .test/ChainTest.java .test/UiTest.java .test/DiagTest.java \
-  .test/ExprTest.java .test/StateTest.java || exit 1
+  .test/ExprTest.java .test/StateTest.java .test/TargetTest.java || exit 1
 
 echo "== R1 配置校验 =="
 "$JDK_BIN/java" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
@@ -65,5 +65,9 @@ echo "== R3 表达式语义 =="
 echo "== R4 状态与冷却 =="
 "$JDK_BIN/java" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
   -cp "$CP;$OUT" StateTest || FAIL=1
+
+echo "== R6 目标选择 =="
+"$JDK_BIN/java" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
+  -cp "$CP;$OUT" TargetTest || FAIL=1
 
 exit "${FAIL:-0}"

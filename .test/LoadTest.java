@@ -72,6 +72,15 @@ public final class LoadTest {
         negativeCooldownRejected();
         nonNumericCooldownRejected();
         invalidScopeRejected();
+        targetArgsParsed();
+        legacyTargetStillAccepted();
+        invalidSelectorRejected();
+        invalidFactionRejected();
+        invalidSortRejected();
+        unknownEntityTypeRejected();
+        targetRadiusOutOfRange();
+        targetLimitOutOfRange();
+        targetOnNonTargetableEffectWarns();
 
         System.out.println();
         System.out.println("=====================================");
@@ -550,6 +559,157 @@ public final class LoadTest {
         LoadResult result = manager.load(rarities, fallback);
         check("未知作用域被拒绝", !result.accepted());
         check("未知作用域列出可选值", contains(result, "player / item / target / pair"));
+    }
+
+    // ------------------------------------------------------------------
+    // R6：目标选择
+    // ------------------------------------------------------------------
+
+    private static void targetArgsParsed() throws IOException {
+        EnchantManager manager = managerFor(Map.of("sniper.yml", """
+                id: sniper
+                max-level: 3
+                targets: [BOW]
+                effects:
+                  - id: damage
+                    triggers: [projectile_hit]
+                    amount: "2 * %level%"
+                    target: radius
+                    radius: 5
+                    limit: 3
+                    types: [ZOMBIE, SKELETON]
+                    faction: enemy
+                    line-of-sight: true
+                    sort: health
+                """));
+        LoadResult result = manager.load(rarities, fallback);
+        check("目标选择配置被接受", result.accepted());
+        check("目标选择配置没有警告（实际 " + result.warningCount() + "）", result.warningCount() == 0);
+        check("damage 效果随附魔一起加载", manager.get("sniper") != null);
+    }
+
+    private static void legacyTargetStillAccepted() throws IOException {
+        EnchantManager manager = managerFor(Map.of("legacy.yml", """
+                id: legacy
+                targets: [DIAMOND_SWORD]
+                effects:
+                  - id: ignite
+                    triggers: [melee_attack]
+                    target: self
+                    ticks: 40
+                  - id: potion_effect
+                    triggers: [melee_attack]
+                    effect: slowness
+                    target: victim
+                """));
+        LoadResult result = manager.load(rarities, fallback);
+        check("旧写法 target: self / victim 仍然接受", result.accepted());
+        check("旧写法没有警告（实际 " + result.warningCount() + "）", result.warningCount() == 0);
+    }
+
+    private static void invalidSelectorRejected() throws IOException {
+        EnchantManager manager = managerFor(Map.of("a.yml", """
+                id: a
+                targets: [DIAMOND_SWORD]
+                effects:
+                  - id: ignite
+                    triggers: [melee_attack]
+                    target: everyone
+                """));
+        LoadResult result = manager.load(rarities, fallback);
+        check("未知目标选择被拒绝", !result.accepted());
+        check("未知目标选择列出可选值", contains(result, "目标只能是"));
+    }
+
+    private static void invalidFactionRejected() throws IOException {
+        EnchantManager manager = managerFor(Map.of("a.yml", """
+                id: a
+                targets: [DIAMOND_SWORD]
+                effects:
+                  - id: ignite
+                    triggers: [melee_attack]
+                    target: radius
+                    faction: neutral
+                """));
+        LoadResult result = manager.load(rarities, fallback);
+        check("未知阵营被拒绝", !result.accepted());
+        check("未知阵营列出可选值", contains(result, "阵营只能是"));
+    }
+
+    private static void invalidSortRejected() throws IOException {
+        EnchantManager manager = managerFor(Map.of("a.yml", """
+                id: a
+                targets: [DIAMOND_SWORD]
+                effects:
+                  - id: ignite
+                    triggers: [melee_attack]
+                    target: radius
+                    sort: random
+                """));
+        LoadResult result = manager.load(rarities, fallback);
+        check("未知排序被拒绝", !result.accepted());
+        check("未知排序列出可选值", contains(result, "排序只能是"));
+    }
+
+    private static void unknownEntityTypeRejected() throws IOException {
+        EnchantManager manager = managerFor(Map.of("a.yml", """
+                id: a
+                targets: [DIAMOND_SWORD]
+                effects:
+                  - id: ignite
+                    triggers: [melee_attack]
+                    target: radius
+                    types: [ZOMBIE, NOT_A_MOB]
+                """));
+        LoadResult result = manager.load(rarities, fallback);
+        check("不存在的实体类型被拒绝", !result.accepted());
+        check("实体类型错误带名字", contains(result, "NOT_A_MOB"));
+    }
+
+    private static void targetRadiusOutOfRange() throws IOException {
+        EnchantManager manager = managerFor(Map.of("a.yml", """
+                id: a
+                targets: [DIAMOND_SWORD]
+                effects:
+                  - id: ignite
+                    triggers: [melee_attack]
+                    target: radius
+                    radius: 99
+                """));
+        LoadResult result = manager.load(rarities, fallback);
+        check("超范围半径被拒绝", !result.accepted());
+        check("半径错误说明取值范围", contains(result, "半径必须在"));
+    }
+
+    private static void targetLimitOutOfRange() throws IOException {
+        EnchantManager manager = managerFor(Map.of("a.yml", """
+                id: a
+                targets: [DIAMOND_SWORD]
+                effects:
+                  - id: ignite
+                    triggers: [melee_attack]
+                    target: radius
+                    limit: 200
+                """));
+        LoadResult result = manager.load(rarities, fallback);
+        check("超范围数量上限被拒绝", !result.accepted());
+        check("数量上限错误说明取值范围", contains(result, "数量上限必须在"));
+    }
+
+    private static void targetOnNonTargetableEffectWarns() throws IOException {
+        EnchantManager manager = managerFor(Map.of("a.yml", """
+                id: a
+                targets: [DIAMOND_SWORD]
+                effects:
+                  - id: damage_add
+                    triggers: [melee_attack]
+                    amount: 1
+                    target: self
+                """));
+        LoadResult result = manager.load(rarities, fallback);
+        check("改数值的效果不认 target（仍然加载）", result.accepted());
+        check("改数值的效果写 target 会告警", result.warningCount() >= 1);
+        check("告警说明是未知参数", contains(result, "未知参数"));
     }
 
     // ------------------------------------------------------------------

@@ -33,7 +33,7 @@ effects:
 ```bash
 cd SilverEnchantments
 mvn clean package
-# 产物：target/SilverEnchantments-2.1.0.jar
+# 产物：target/SilverEnchantments-2.2.0.jar
 ```
 
 把 jar 丢进 `plugins/` 重启即可。首次启动会生成 `config.yml`、`messages.yml`、`rarities.yml` 与 `enchants/` 下的 9 个示例附魔。
@@ -52,6 +52,7 @@ mvn clean package
 # R11 诊断：   passed 59
 # R3 表达式：  passed 81
 # R4 状态/冷却：passed 88
+# R6 目标选择：passed 99
 # 全绿时退出码为 0
 ```
 
@@ -64,6 +65,8 @@ mvn clean package
   与变量表缓存行为（同等级复用、越界回退、坏占位符按 0、random 惰性取样）。
 - `.test/StateTest.java`：状态与冷却（累积/上限/负增量、过期与过期后重算、四种作用域隔离、切换目标、
   冷却抢占与超限放行、退出/死亡/换世界清理、容量拒绝、重载保留、并发累加与并发抢冷却），并打印读写开销。
+- `.test/TargetTest.java`：目标选择（枚举解析与别名、半径/数量归一、类型名归一、距离与 ID 排序稳定性、
+  自己/死亡/旁观/类型/阵营/视线过滤、半径边界、数量截断与硬上限、打乱输入顺序结果一致、nearest 与暴力解对照）。
 
 性能基线单独跑，不参与断言：
 
@@ -84,6 +87,7 @@ src/main/java/com/silverenchant/
 ├── expression/               表达式编译、求值与缓存
 ├── effect/                   触发器上下文、效果参数解析、效果注册表、执行链（chain/）
 ├── state/                    通用状态与冷却（StateStore 纯内存，StateService 接 Bukkit）
+├── targeting/                目标选择（TargetSpec 配置、TargetPicker 纯筛选排序、TargetResolver 接 Bukkit）
 ├── condition/                条件注册表
 ├── listener/                 事件入口（触发分发、拖放、Lore 刷新）
 ├── acquisition/              附魔台 / 村民 / 战利品 / 铁砧
@@ -109,7 +113,7 @@ src/main/java/com/silverenchant/
 | `targets` | 可附着的物品，支持材料名、Tag、`SWORD`/`WEAPON`/`ARMOR`/`TOOL`/`RANGED`/`ALL` |
 | `placeholder` | 自定义变量，值本身可以引用其他变量 |
 | `acquisition` | 四条获取途径的开关、权重、等级区间与价格 |
-| `effects` | 效果列表，每个效果可带 `triggers`、`conditions`、`cooldown` 与 `cooldown-scope` |
+| `effects` | 效果列表，每个效果可带 `triggers`、`conditions`、`cooldown`、`cooldown-scope`，实体类效果还可带目标参数（见「目标选择（R6）」） |
 | `conflicts` | 与其他附魔 ID 互斥 |
 
 ### 表达式与占位符
@@ -137,10 +141,14 @@ src/main/java/com/silverenchant/
 
 `melee_attack` · `projectile_hit` · `take_damage` · `kill_entity` · `block_break` · `item_damage`
 
-### 效果（19 种）
+### 效果（20 种）
 
 `damage_multiplier` `damage_add` `damage_reduction` `absorb` `potion_effect` `ignite` `lightning` `explosion` `life_steal` `heal` `xp` `drop_multiplier` `knockback` `durability` `sound` `particle`
 `state_add` `state_set` `state_clear`（R4，见「状态与冷却」）
+`damage`（R6，直接造成伤害，可配目标选择）
+
+`potion_effect` `ignite` `knockback` `lightning` `explosion` `heal` `damage` 这 7 个可以写目标参数，
+见「目标选择（R6）」；其余效果改的是事件数值或位置，写 `target` 会被当成未知参数告警。
 
 ### 条件（15 种）
 
@@ -216,6 +224,7 @@ src/main/java/com/silverenchant/
 
 - 效果的语义级范围校验（例如 `percent` 应在 0–1 之间）由各效果自身 `Math.max/min` 夹取，加载期不强制；
 - `targets` 里的类别（`SWORD`、`HELMET` 等）依赖服务端注册表，只能在真实服务端解析；
+- 目标选择里的 `faction: ally` 依赖计分板队伍，只能实机验证队伍判定与队伍变更时的行为；
 - 延迟任务目前不存在（R7 才引入）。届时的约定是：`EnchantManager.commit` 是唯一的重载入口，
   需要先取消旧任务再替换快照，不允许绕过它修改运行数据；延迟任务用 `ChainContext.run` 继承链路。
 
@@ -377,6 +386,79 @@ state:
 - `scope: item` 的 PDC 写入在护甲、副手、耐久损坏物品上的持久性，需要真实服务端确认
   （离线测试只覆盖 `StateStore`，`StateService.itemId` 依赖 Bukkit）；
 - 多线程争用：离线测试用 4 线程累加 + 8 线程抢冷却验证正确性，但没有量吞吐。
+
+## 目标选择（R6）
+
+v2.1 之前每个效果自带一套「打谁」的写法：`ignite` / `potion_effect` 认 `target: self|victim`，
+`knockback` 只打受害者，`explosion` 在内部自己扫半径。R6 把这些统一成一套目标选择：
+
+```yaml
+effects:
+  - id: damage
+    triggers: [melee_attack]
+    amount: "3 * %level%"
+    target: radius        # 半径内所有符合条件的
+    radius: 4
+    limit: 5              # 最多打 5 个
+    types: [ZOMBIE, SKELETON, PLAYER]
+    faction: enemy        # 队友不打
+    line-of-sight: true   # 隔着墙不打
+    sort: health          # 血少的优先
+```
+
+### 五种目标
+
+| `target` | 含义 | 默认值 |
+|---|---|---|
+| `self` | 附魔持有者 | `heal` 的默认 |
+| `victim` | 事件对方：近战/击杀是被打的人，受击时是自己 | 其余效果默认 |
+| `attacker` | 造成事件的实体：近战时是自己，受击时是攻击者 | — |
+| `nearest` | 半径内最近的一个 | — |
+| `radius` | 半径内所有符合条件的 | `explosion` 的默认 |
+
+`self` / `victim` / `attacker` 是**单点选择，不套用任何过滤**（距离、类型、阵营、视线都忽略）。
+这样 v2.1 的老配置行为一模一样：`ignite` 写 `target: victim` 还是打被打的那个人，
+`potion_effect` 不写 `target` 时仍然是「打对方，没有对方就加给自己」（挖掘类触发器靠这个）。
+
+### 空间选择的参数
+
+| 参数 | 默认 | 说明 |
+|---|---|---|
+| `radius` | 4 | 扫描半径，加载期限制在 0.5–16，超范围直接报错 |
+| `limit` | `nearest` 为 1，其他为 0 | 数量上限，0 = 不限（内部仍受 256 硬上限），最大 64 |
+| `types` | 空 | 实体类型白名单（`EntityType` 名，大小写与前缀都宽容），写错名字加载期就拒 |
+| `faction` | `any` | `any` / `ally`（同一计分板队伍）/ `enemy` |
+| `line-of-sight` | `false` | 要求玩家能直接看到目标（`Player#hasLineOfSight`） |
+| `include-self` | `false` | 是否把自己算进范围 |
+| `sort` | `nearest` | `nearest` / `farthest` / `health`（血少优先）/ `health-desc` |
+
+### 排序与稳定性
+
+- 每种排序最后都用实体 ID 兜底比较，所以同一批实体无论服务端以什么顺序返回，结果都一样（离线测试用 20 次打乱验证）。
+- 死亡、已移除、旁观者模式的目标永远被剔除；目标在效果执行前消失时，效果只是少打一个，不会报错。
+- 半径判定是球形的（先按包围盒取候选，再按真实距离过滤），圆心半径上的目标算命中。
+
+### 区块与开销
+
+空间选择走 `World#getNearbyEntities`，**只扫已加载的实体，不会为了找目标加载区块**；
+半径上限 16 格也是这个原因。一次空间选择的开销（离线单线程，含列表分配）：
+
+| 场景 | ns/次 |
+|---|---|
+| 8 个候选 → 4 个目标 | 约 120–220 |
+| 64 个候选 → 4 个目标 | 约 400–490 |
+
+这组微基准波动很大（分配是否被标量替换影响很明显），只能当量级参考；结论是
+「和一次表达式求值（约 150 ns）同一量级，不会成为命中路径的瓶颈」。
+真正的大头仍然是 Bukkit 侧构造候选：`getNearbyEntities`、`getLocation`、`hasLineOfSight`，
+这部分离线测不了。
+
+### 尚未验证
+
+- 真人客户端下的手感（半径 4 是否合适、`limit` 该给几个）；
+- 计分板队伍判定在队伍变更过程中的行为；
+- `line-of-sight` 在高频触发下的开销（每次都要做一次射线检测）；
+- 大量实体（刷怪塔、牧场）场景下的 `getNearbyEntities` 成本。
 
 ## 诊断与可复现随机
 

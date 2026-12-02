@@ -28,6 +28,11 @@ public final class Args {
         this.context = context;
     }
 
+    /** 参数所属的上下文，供参数解析器做告警与表达式求值。 */
+    public EffectContext context() {
+        return context;
+    }
+
     public double number(String key, double fallback) {
         Object value = values.get(key.toLowerCase(Locale.ROOT));
         if (value == null) {

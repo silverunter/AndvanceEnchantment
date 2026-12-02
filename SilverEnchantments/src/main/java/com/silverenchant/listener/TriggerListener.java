@@ -69,14 +69,17 @@ public final class TriggerListener implements Listener {
 
         if (attacker != null && !attacker.equals(event.getEntity())) {
             Trigger trigger = event.getDamager() instanceof Projectile ? Trigger.PROJECTILE_HIT : Trigger.MELEE_ATTACK;
-            dispatch(plugin, chain, trigger, attacker, attacker.getInventory().getItemInMainHand(), event, victim);
+            dispatch(plugin, chain, trigger, attacker, attacker.getInventory().getItemInMainHand(), event, victim,
+                    attacker);
         }
 
         if (event.getEntity() instanceof Player defender && !defender.equals(attacker)) {
+            // 受击类触发器要能拿到「谁打的」：target: attacker 靠它工作
+            LivingEntity source = resolveLiving(event.getDamager());
             dispatch(plugin, chain, Trigger.TAKE_DAMAGE, defender,
-                    defender.getInventory().getItemInOffHand(), event, defender);
+                    defender.getInventory().getItemInOffHand(), event, defender, source);
             for (ItemStack armor : defender.getInventory().getArmorContents()) {
-                dispatch(plugin, chain, Trigger.TAKE_DAMAGE, defender, armor, event, defender);
+                dispatch(plugin, chain, Trigger.TAKE_DAMAGE, defender, armor, event, defender, source);
             }
         }
     }
@@ -97,7 +100,7 @@ public final class TriggerListener implements Listener {
             return;
         }
         dispatch(plugin, chain, Trigger.KILL_ENTITY, killer, killer.getInventory().getItemInMainHand(),
-                event, event.getEntity());
+                event, event.getEntity(), killer);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -112,7 +115,7 @@ public final class TriggerListener implements Listener {
             return;
         }
         dispatch(plugin, chain, Trigger.BLOCK_BREAK, event.getPlayer(),
-                event.getPlayer().getInventory().getItemInMainHand(), event, null);
+                event.getPlayer().getInventory().getItemInMainHand(), event, null, event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -126,7 +129,8 @@ public final class TriggerListener implements Listener {
         if (chain == null) {
             return;
         }
-        dispatch(plugin, chain, Trigger.ITEM_DAMAGE, event.getPlayer(), event.getItem(), event, null);
+        dispatch(plugin, chain, Trigger.ITEM_DAMAGE, event.getPlayer(), event.getItem(), event, null,
+                event.getPlayer());
     }
 
     /**
@@ -154,6 +158,17 @@ public final class TriggerListener implements Listener {
         return derived;
     }
 
+    /** 把伤害来源解析成实体：直接命中就是攻击者，弹射物取发射者。 */
+    private LivingEntity resolveLiving(Entity damager) {
+        if (damager instanceof LivingEntity living) {
+            return living;
+        }
+        if (damager instanceof Projectile projectile && projectile.getShooter() instanceof LivingEntity shooter) {
+            return shooter;
+        }
+        return null;
+    }
+
     private Player resolveAttacker(Entity damager) {
         if (damager instanceof Player player) {
             return player;
@@ -165,7 +180,7 @@ public final class TriggerListener implements Listener {
     }
 
     private void dispatch(SilverEnchantments plugin, ExecutionChain chain, Trigger trigger, Player player,
-                          ItemStack item, Event event, LivingEntity victim) {
+                          ItemStack item, Event event, LivingEntity victim, LivingEntity attacker) {
         if (ItemUtils.isEmpty(item)) {
             return;
         }
@@ -196,7 +211,7 @@ public final class TriggerListener implements Listener {
 
             long since = Diagnostics.start();
             EffectContext context = new EffectContext(plugin, player, victim, item, definition,
-                    entry.getValue(), trigger, event, node);
+                    entry.getValue(), trigger, event, node, attacker);
             if (!ConditionRegistry.testAll(definition.conditions(), context)) {
                 continue;
             }

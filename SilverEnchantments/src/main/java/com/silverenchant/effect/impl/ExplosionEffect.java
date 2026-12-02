@@ -3,13 +3,11 @@ package com.silverenchant.effect.impl;
 import com.silverenchant.effect.Args;
 import com.silverenchant.effect.EffectContext;
 import com.silverenchant.effect.EnchantEffect;
-import org.bukkit.GameMode;
+import com.silverenchant.targeting.TargetSpec;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 
 public final class ExplosionEffect implements EnchantEffect {
@@ -24,6 +22,7 @@ public final class ExplosionEffect implements EnchantEffect {
         Location center = context.location().clone();
         double power = Math.max(0.2, args.number("power", 1.0));
         double damage = args.number("damage", 0);
+        // 默认半径沿用 v2.0 的 power * 2；写 radius 时以配置为准
         double radius = Math.max(1.0, power * 2.0);
 
         context.world().spawnParticle(Particle.EXPLOSION_EMITTER, center, 1);
@@ -33,16 +32,14 @@ public final class ExplosionEffect implements EnchantEffect {
             return;
         }
 
-        for (Entity entity : context.world().getNearbyEntities(center, radius, radius, radius)) {
-            if (!(entity instanceof LivingEntity target) || entity.equals(context.player())) {
+        TargetSpec spec = TargetSpec.parse(args, TargetSpec.area(radius, 0));
+        double effective = spec.radius();
+        for (LivingEntity target : context.targets(spec)) {
+            if (target.isDead()) {
                 continue;
             }
-            if (entity instanceof Player player && player.getGameMode() == GameMode.SPECTATOR) {
-                continue;
-            }
-
-            double distance = Math.min(radius, entity.getLocation().distance(center));
-            double factor = 1.0 - (distance / radius);
+            double distance = Math.min(effective, target.getLocation().distance(center));
+            double factor = 1.0 - (distance / effective);
             double amount = damage * Math.max(0.15, factor);
             if (amount <= 0) {
                 continue;

@@ -3,6 +3,11 @@ package com.silverenchant.enchant;
 import com.silverenchant.effect.EffectRegistry;
 import com.silverenchant.effect.Trigger;
 import com.silverenchant.state.Scope;
+import com.silverenchant.targeting.Faction;
+import com.silverenchant.targeting.TargetKind;
+import com.silverenchant.targeting.TargetOrder;
+import com.silverenchant.targeting.TargetSpec;
+import com.silverenchant.targeting.TargetTypes;
 import com.silverenchant.validation.ArgSchemas;
 import com.silverenchant.validation.ExpressionProbe;
 import com.silverenchant.validation.Issue;
@@ -598,8 +603,10 @@ public final class EnchantLoader {
             if (effectId.isEmpty() || !ArgSchemas.knowsEffect(effectId)) {
                 continue;
             }
-            validateArgs(ArgSchemas.effect(effectId), argsOf(map, EFFECT_META_KEYS),
-                    definition, rel, path, issues);
+            Map<String, Object> effectArgs = argsOf(map, EFFECT_META_KEYS);
+            Map<String, ArgSchemas.Kind> schema = ArgSchemas.effect(effectId);
+            validateArgs(schema, effectArgs, definition, rel, path, issues);
+            validateTargetArgs(schema, effectArgs, definition, rel, path, issues);
             validateCooldown(metaValue(map, "cooldown"), definition, rel, path + ".cooldown", issues);
             validateConditionArgs(map.get("conditions"), path + ".conditions", definition, rel, issues);
         }
@@ -661,6 +668,25 @@ public final class EnchantLoader {
                                 "作用域只能是 player / item / target / pair，当前为 " + value));
                     }
                 }
+                case SELECTOR -> {
+                    if (TargetKind.parse(textOf(value)) == null) {
+                        issues.add(Issue.error(rel, argPath, "目标只能是 "
+                                + String.join(" / ", TargetKind.names()) + "，当前为 " + value));
+                    }
+                }
+                case FACTION -> {
+                    if (Faction.parse(textOf(value)) == null) {
+                        issues.add(Issue.error(rel, argPath, "阵营只能是 "
+                                + String.join(" / ", Faction.names()) + "，当前为 " + value));
+                    }
+                }
+                case SORT -> {
+                    if (TargetOrder.parse(textOf(value)) == null) {
+                        issues.add(Issue.error(rel, argPath, "排序只能是 "
+                                + String.join(" / ", TargetOrder.names()) + "，当前为 " + value));
+                    }
+                }
+                case ENTITY_TYPES -> validateEntityTypes(value, rel, argPath, issues);
             }
         }
     }
@@ -742,6 +768,93 @@ public final class EnchantLoader {
                 return;
             }
         }
+    }
+
+    /** 目标参数的取值范围（半径与数量上限），越界在加载期就报出来。 */
+    private void validateTargetArgs(Map<String, ArgSchemas.Kind> schema, Map<String, Object> args,
+                                    EnchantDefinition definition, String rel, String path,
+                                    List<Issue> issues) {
+        if (!schema.containsKey("target")) {
+            return;
+        }
+        if (args.containsKey("radius")) {
+            checkRange(args.get("radius"), definition, rel, path + ".radius", "半径",
+                    TargetSpec.MIN_RADIUS, TargetSpec.MAX_RADIUS, issues);
+        }
+        if (args.containsKey("limit")) {
+            checkRange(args.get("limit"), definition, rel, path + ".limit", "数量上限",
+                    0, TargetSpec.MAX_LIMIT, issues);
+        }
+    }
+
+    private void checkRange(Object value, EnchantDefinition definition, String rel, String path,
+                            String label, double min, double max, List<Issue> issues) {
+        if (value instanceof Number number) {
+            reportRange(number.doubleValue(), rel, path, label, min, max, issues);
+            return;
+        }
+        if (!(value instanceof String text)) {
+            return; // 类型错误在 validateArgs 里已经报过
+        }
+        String expression = text.trim();
+        if (expression.isEmpty() || !ExpressionProbe.looksNumeric(expression)) {
+            return; // 语法错误同样由 validateNumber 负责
+        }
+        for (int level : levels(definition.maxLevel())) {
+            try {
+                reportRange(definition.evaluate(expression, level), rel, path, label, min, max, issues);
+            } catch (RuntimeException ignored) {
+                return;
+            }
+        }
+    }
+
+    private void reportRange(double value, String rel, String path, String label,
+                             double min, double max, List<Issue> issues) {
+        if (!Double.isFinite(value) || value < min || value > max) {
+            issues.add(Issue.error(rel, path, label + "必须在 " + trimNumber(min) + " ~ "
+                    + trimNumber(max) + " 之间，当前为 " + value));
+        }
+    }
+
+    private static String trimNumber(double value) {
+        return value == Math.rint(value) ? String.valueOf((long) value) : String.valueOf(value);
+    }
+
+    /** 实体类型白名单：逐个对照 {@code EntityType} 校验，写错名字在加载期就报。 */
+    private void validateEntityTypes(Object value, String rel, String path, List<Issue> issues) {
+        List<?> entries;
+        if (value instanceof List<?> list) {
+            entries = list;
+        } else if (value instanceof String text) {
+            entries = List.of(text.split(","));
+        } else if (value instanceof Map<?, ?>) {
+            issues.add(Issue.error(rel, path, "types 应为列表，实际是映射"));
+            return;
+        } else if (value == null) {
+            return;
+        } else {
+            entries = List.of(value);
+        }
+        if (entries.isEmpty()) {
+            issues.add(Issue.warning(rel, path, "types 为空列表，等同于不过滤"));
+            return;
+        }
+        for (int index = 0; index < entries.size(); index++) {
+            String raw = textOf(entries.get(index));
+            if (raw == null || raw.isBlank()) {
+                issues.add(Issue.error(rel, path + "[" + index + "]", "实体类型不能为空"));
+                continue;
+            }
+            if (!TargetTypes.isKnown(raw)) {
+                issues.add(Issue.error(rel, path + "[" + index + "]",
+                        "未知实体类型 '" + raw.trim() + "'（用 Bukkit 的 EntityType 名，例如 ZOMBIE）"));
+            }
+        }
+    }
+
+    private static String textOf(Object value) {
+        return value == null ? null : String.valueOf(value);
     }
 
     private void validateBoolean(Object value, String rel, String path, List<Issue> issues) {

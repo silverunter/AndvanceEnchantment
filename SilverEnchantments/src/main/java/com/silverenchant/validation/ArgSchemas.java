@@ -24,8 +24,32 @@ public final class ArgSchemas {
         /** 字符串列表，也接受逗号分隔的单个字符串。 */
         LIST,
         /** 作用域枚举：player / item / target / pair。 */
-        SCOPE
+        SCOPE,
+        /** 目标选择枚举：self / victim / attacker / nearest / radius。 */
+        SELECTOR,
+        /** 阵营过滤：any / ally / enemy。 */
+        FACTION,
+        /** 空间选择的排序：nearest / farthest / health / health-desc。 */
+        SORT,
+        /** 实体类型名列表（必须是已存在的 EntityType）。 */
+        ENTITY_TYPES
     }
+
+    /**
+     * 所有「实体类」效果共用的目标参数。
+     *
+     * <p>只登记在真正会选目标的效果上：像 {@code damage_add} 这种改事件数值的效果
+     * 写 {@code target} 是没意义的，会被当成未知参数报出来。</p>
+     */
+    public static final Map<String, Kind> TARGET_ARGS = Map.of(
+            "target", Kind.SELECTOR,
+            "radius", Kind.NUMBER,
+            "limit", Kind.NUMBER,
+            "types", Kind.ENTITY_TYPES,
+            "faction", Kind.FACTION,
+            "line-of-sight", Kind.BOOL,
+            "include-self", Kind.BOOL,
+            "sort", Kind.SORT);
 
     private static final Map<String, Map<String, Kind>> EFFECTS = new LinkedHashMap<>();
     private static final Map<String, Map<String, Kind>> CONDITIONS = new LinkedHashMap<>();
@@ -35,21 +59,21 @@ public final class ArgSchemas {
         effect("damage_add", Map.of("amount", Kind.NUMBER));
         effect("damage_reduction", Map.of("percent", Kind.NUMBER));
         effect("absorb", Map.of("amount", Kind.NUMBER, "max-percent", Kind.NUMBER));
-        effect("potion_effect", Map.of(
+        effectWithTarget("potion_effect", Map.of(
                 "effect", Kind.TEXT,
-                "target", Kind.TEXT,
                 "duration", Kind.NUMBER,
                 "amplifier", Kind.NUMBER,
                 "ambient", Kind.BOOL,
                 "particles", Kind.BOOL));
-        effect("ignite", Map.of("target", Kind.TEXT, "ticks", Kind.NUMBER));
-        effect("lightning", Map.of("effect-only", Kind.BOOL, "damage", Kind.NUMBER));
-        effect("explosion", Map.of("power", Kind.NUMBER, "damage", Kind.NUMBER));
+        effectWithTarget("ignite", Map.of("ticks", Kind.NUMBER));
+        effectWithTarget("lightning", Map.of("effect-only", Kind.BOOL, "damage", Kind.NUMBER));
+        effectWithTarget("explosion", Map.of("power", Kind.NUMBER, "damage", Kind.NUMBER));
+        effectWithTarget("damage", Map.of("amount", Kind.NUMBER));
         effect("life_steal", Map.of("percent", Kind.NUMBER));
-        effect("heal", Map.of("amount", Kind.NUMBER));
+        effectWithTarget("heal", Map.of("amount", Kind.NUMBER));
         effect("xp", Map.of("multiplier", Kind.NUMBER, "amount", Kind.NUMBER));
         effect("drop_multiplier", Map.of("multiplier", Kind.NUMBER));
-        effect("knockback", Map.of("strength", Kind.NUMBER, "vertical", Kind.NUMBER));
+        effectWithTarget("knockback", Map.of("strength", Kind.NUMBER, "vertical", Kind.NUMBER));
         effect("durability", Map.of("chance", Kind.NUMBER));
         effect("sound", Map.of("sound", Kind.TEXT, "volume", Kind.NUMBER, "pitch", Kind.NUMBER));
         effect("particle", Map.of(
@@ -95,6 +119,13 @@ public final class ArgSchemas {
     }
 
     private ArgSchemas() {
+    }
+
+    /** 登记一个会选目标的效果：共用目标参数 + 自己的参数。 */
+    private static void effectWithTarget(String id, Map<String, Kind> own) {
+        Map<String, Kind> merged = new LinkedHashMap<>(TARGET_ARGS);
+        merged.putAll(own);
+        effect(id, merged);
     }
 
     private static void effect(String id, Map<String, Kind> args) {

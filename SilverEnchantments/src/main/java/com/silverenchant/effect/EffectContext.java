@@ -7,6 +7,8 @@ import com.silverenchant.effect.chain.ExecutionChain;
 import com.silverenchant.enchant.EnchantDefinition;
 import com.silverenchant.state.Scope;
 import com.silverenchant.state.StateKey;
+import com.silverenchant.targeting.TargetResolver;
+import com.silverenchant.targeting.TargetSpec;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
@@ -18,6 +20,7 @@ import org.bukkit.event.Event;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -28,6 +31,7 @@ public final class EffectContext {
     private final SilverEnchantments plugin;
     private final Player player;
     private final LivingEntity victim;
+    private final LivingEntity attacker;
     private final ItemStack item;
     private final EnchantDefinition enchant;
     private final int level;
@@ -42,15 +46,26 @@ public final class EffectContext {
     public EffectContext(SilverEnchantments plugin, Player player, LivingEntity victim, ItemStack item,
                          EnchantDefinition enchant, int level, Trigger trigger, Event event) {
         this(plugin, player, victim, item, enchant, level, trigger, event,
-                ExecutionChain.root(ExecutionChain.DEFAULT_MAX_DEPTH, ExecutionChain.DEFAULT_BUDGET));
+                ExecutionChain.root(ExecutionChain.DEFAULT_MAX_DEPTH, ExecutionChain.DEFAULT_BUDGET), null);
     }
 
     public EffectContext(SilverEnchantments plugin, Player player, LivingEntity victim, ItemStack item,
                          EnchantDefinition enchant, int level, Trigger trigger, Event event,
                          ExecutionChain chain) {
+        this(plugin, player, victim, item, enchant, level, trigger, event, chain, null);
+    }
+
+    /**
+     * @param attacker 造成这次事件的实体（受击时是攻击者；近战/击杀时与 {@code player} 相同），
+     *                 供 {@code target: attacker} 使用，可为 {@code null}
+     */
+    public EffectContext(SilverEnchantments plugin, Player player, LivingEntity victim, ItemStack item,
+                         EnchantDefinition enchant, int level, Trigger trigger, Event event,
+                         ExecutionChain chain, LivingEntity attacker) {
         this.plugin = plugin;
         this.player = player;
         this.victim = victim;
+        this.attacker = attacker;
         this.item = item;
         this.enchant = enchant;
         this.level = level;
@@ -69,6 +84,11 @@ public final class EffectContext {
 
     public LivingEntity victim() {
         return victim;
+    }
+
+    /** 造成这次事件的实体；受击类触发器里是攻击者，近战/击杀里就是玩家本人。 */
+    public LivingEntity attacker() {
+        return attacker;
     }
 
     public ItemStack item() {
@@ -268,16 +288,39 @@ public final class EffectContext {
     }
 
     // ------------------------------------------------------------------
+    // 目标选择
+    // ------------------------------------------------------------------
+
+    /**
+     * 按配置解析本次效果要作用的实体。
+     *
+     * <p>返回空列表是正常结果（目标已消失、过滤后没人），调用方直接跳过即可。</p>
+     */
+    public List<LivingEntity> targets(TargetSpec spec) {
+        return TargetResolver.resolve(this, spec);
+    }
+
+    /** 只取第一个目标，没有时返回 {@code null}。 */
+    public LivingEntity target(TargetSpec spec) {
+        List<LivingEntity> resolved = targets(spec);
+        return resolved.isEmpty() ? null : resolved.get(0);
+    }
+
+    // ------------------------------------------------------------------
     // 其他辅助
     // ------------------------------------------------------------------
 
     public void heal(double amount) {
-        if (amount <= 0 || player.isDead()) {
+        heal(player, amount);
+    }
+
+    public void heal(LivingEntity target, double amount) {
+        if (target == null || amount <= 0 || target.isDead()) {
             return;
         }
-        AttributeInstance attribute = player.getAttribute(Attribute.MAX_HEALTH);
+        AttributeInstance attribute = target.getAttribute(Attribute.MAX_HEALTH);
         double maxHealth = attribute == null ? 20.0 : attribute.getValue();
-        player.setHealth(Math.min(maxHealth, player.getHealth() + amount));
+        target.setHealth(Math.min(maxHealth, target.getHealth() + amount));
     }
 
     public World world() {

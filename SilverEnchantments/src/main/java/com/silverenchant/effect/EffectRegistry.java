@@ -2,6 +2,7 @@ package com.silverenchant.effect;
 
 import com.silverenchant.effect.impl.AbsorbEffect;
 import com.silverenchant.effect.impl.DamageAddEffect;
+import com.silverenchant.effect.impl.DamageEffect;
 import com.silverenchant.effect.impl.DamageMultiplierEffect;
 import com.silverenchant.effect.impl.DamageReductionEffect;
 import com.silverenchant.effect.impl.DropMultiplierEffect;
@@ -40,6 +41,7 @@ public final class EffectRegistry {
         initialized = true;
         register(new DamageMultiplierEffect());
         register(new DamageAddEffect());
+        register(new DamageEffect());
         register(new DamageReductionEffect());
         register(new AbsorbEffect());
         register(new PotionEffectAction());

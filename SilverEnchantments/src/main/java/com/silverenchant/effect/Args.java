@@ -6,11 +6,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 效果/条件参数读取器：数值参数既可以直接写数字，也可以写表达式（支持 {@code %level%}）。
  */
 public final class Args {
+
+    /**
+     * 非有限结果（除零得到 Infinity、0/0 得到 NaN）只提示一次，
+     * 避免一个坏参数在每次命中时刷屏。
+     */
+    private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
 
     private final Map<String, Object> values;
     private final EffectContext context;
@@ -26,18 +34,27 @@ public final class Args {
             return fallback;
         }
         if (value instanceof Number number) {
-            return number.doubleValue();
+            return Expressions.finite(number.doubleValue(), fallback);
         }
         String raw = String.valueOf(value).trim();
         if (raw.isEmpty()) {
             return fallback;
         }
         try {
-            return Expressions.evaluate(raw, context.variables());
+            double result = Expressions.evaluate(raw, context.variables());
+            // 除零得到 Infinity、0/0 得到 NaN，直接参与伤害计算会污染整条效果链
+            return Double.isFinite(result) ? result : nonFinite(key, raw, fallback);
         } catch (RuntimeException exception) {
             context.warn("参数 " + key + " 的表达式无效: " + raw + " (" + exception.getMessage() + ")");
             return fallback;
         }
+    }
+
+    private double nonFinite(String key, String raw, double fallback) {
+        if (WARNED.add(context.enchant().id() + "/" + key)) {
+            context.warn("参数 " + key + " 的结果不是有限数（" + raw + "），按 " + fallback + " 处理");
+        }
+        return fallback;
     }
 
     public double number(String key) {

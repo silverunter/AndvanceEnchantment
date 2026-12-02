@@ -273,12 +273,26 @@ public final class Expression {
 
         private Node buildFunction(String name, List<Node> arguments) {
             return switch (name) {
-                case "min" -> variables -> arguments.stream()
-                        .mapToDouble(node -> node.eval(variables)).min()
-                        .orElseThrow(() -> new ExpressionException("min 至少需要一个参数"));
-                case "max" -> variables -> arguments.stream()
-                        .mapToDouble(node -> node.eval(variables)).max()
-                        .orElseThrow(() -> new ExpressionException("max 至少需要一个参数"));
+                case "min" -> {
+                    requireAtLeastOne(name, arguments);
+                    yield variables -> {
+                        double result = arguments.get(0).eval(variables);
+                        for (int index = 1; index < arguments.size(); index++) {
+                            result = Math.min(result, arguments.get(index).eval(variables));
+                        }
+                        return result;
+                    };
+                }
+                case "max" -> {
+                    requireAtLeastOne(name, arguments);
+                    yield variables -> {
+                        double result = arguments.get(0).eval(variables);
+                        for (int index = 1; index < arguments.size(); index++) {
+                            result = Math.max(result, arguments.get(index).eval(variables));
+                        }
+                        return result;
+                    };
+                }
                 case "abs" -> single(name, arguments, Math::abs);
                 case "floor" -> single(name, arguments, Math::floor);
                 case "ceil" -> single(name, arguments, Math::ceil);
@@ -310,6 +324,12 @@ public final class Expression {
         private void requireArgs(String name, List<Node> arguments, int expected) {
             if (arguments.size() != expected) {
                 throw new ExpressionException("函数 " + name + " 需要 " + expected + " 个参数，实际为 " + arguments.size());
+            }
+        }
+
+        private void requireAtLeastOne(String name, List<Node> arguments) {
+            if (arguments.isEmpty()) {
+                throw new ExpressionException(name + " 至少需要一个参数");
             }
         }
 

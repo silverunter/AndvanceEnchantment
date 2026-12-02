@@ -25,6 +25,8 @@ public final class EnchantStorage {
     public static final String DISPLAY_KEY = "se_display";
     public static final String GLINT_KEY = "se_glint";
 
+    private static volatile String NAMESPACE;
+
     private EnchantStorage() {
     }
 
@@ -174,7 +176,8 @@ public final class EnchantStorage {
             return Map.of();
         }
         String namespace = namespace(plugin);
-        Map<String, Integer> result = new LinkedHashMap<>();
+        // 没有自定义附魔的装备占多数（每次受击要扫 5 件），命中前不建表
+        Map<String, Integer> result = null;
         for (NamespacedKey namespacedKey : container.getKeys()) {
             if (!namespacedKey.getNamespace().equalsIgnoreCase(namespace)) {
                 continue;
@@ -187,12 +190,15 @@ public final class EnchantStorage {
             if (level == null || level <= 0) {
                 continue;
             }
+            if (result == null) {
+                result = new LinkedHashMap<>();
+            }
             String id = raw.substring(PREFIX.length());
             EnchantDefinition definition = plugin.enchants().get(id);
             String canonical = definition == null ? id : definition.id();
             result.merge(canonical, level, Math::max);
         }
-        return result;
+        return result == null ? Map.of() : result;
     }
 
     private static void removeAliasKeys(PersistentDataContainer container, String canonical, SilverEnchantments plugin) {
@@ -220,7 +226,17 @@ public final class EnchantStorage {
         return new NamespacedKey(plugin, PREFIX + canonical);
     }
 
+    /**
+     * 插件命名空间在进程内不会变，缓存一次即可。
+     * 旧实现每次读取都 {@code toLowerCase} 造一个新串，而受击一次要扫 5 件装备。
+     */
     private static String namespace(SilverEnchantments plugin) {
-        return plugin.getName().toLowerCase(Locale.ROOT);
+        String cached = NAMESPACE;
+        if (cached != null) {
+            return cached;
+        }
+        String value = plugin.getName().toLowerCase(Locale.ROOT);
+        NAMESPACE = value;
+        return value;
     }
 }

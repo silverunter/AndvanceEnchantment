@@ -39,7 +39,8 @@ mkdir -p "$OUT"
 
 echo "== 编译测试 =="
 "$JDK_BIN/javac" --release 21 -encoding UTF-8 -cp "$CP" -d "$OUT" \
-  .test/LoadTest.java .test/ChainTest.java .test/UiTest.java .test/DiagTest.java || exit 1
+  .test/LoadTest.java .test/ChainTest.java .test/UiTest.java .test/DiagTest.java \
+  .test/ExprTest.java || exit 1
 
 echo "== R1 配置校验 =="
 "$JDK_BIN/java" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
@@ -56,5 +57,9 @@ echo "== UI 文案与排版 =="
 echo "== R11 诊断统计 =="
 "$JDK_BIN/java" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
   -cp "$CP;$OUT" DiagTest || FAIL=1
+
+echo "== R3 表达式语义 =="
+"$JDK_BIN/java" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
+  -cp "$CP;$OUT" ExprTest || FAIL=1
 
 exit "${FAIL:-0}"

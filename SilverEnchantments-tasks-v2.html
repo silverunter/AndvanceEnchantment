@@ -410,7 +410,7 @@ const TASKS = [
     risk:"不能简单地全局禁止合法连锁，否则多附魔联动会失效。"
   },
   {
-    id:"R3", title:"表达式与事件性能", phase:"S2", priority:"P1", deps:["R1"], version:"2.1",
+    id:"R3", title:"表达式与事件性能", phase:"S2", priority:"P1", deps:["R1"], version:"2.0.5",
     goal:"降低高频战斗事件的开销，且不改变任何表达式语义。",
     items:[
       "先确认现有 AST 与惰性求值实现，不重复造",
@@ -586,10 +586,10 @@ const STATUS = {
 
 /* 代码现状：依据 v2.0 源码核对，弥补原文档「未审查源码」的空白 */
 const NOW = {
-  R0:  {lvl:"partial", text:"项目记录：离线回归共 197 项断言通过（R1 55 / R2 59 / UI 24 / R11 59）；v2.0 的 27 项服务端断言需重起 Paper 测试服才能复跑；三个 GUI 已在 v2.0.3 重排版、v2.0.4 统一诊断输出，但仍需真人验收；拖放附魔未真人验证。"},
+  R0:  {lvl:"partial", text:"项目记录：离线回归共 278 项断言通过（R1 55 / R2 59 / UI 24 / R11 59 / R3 81）；v2.0 的 27 项服务端断言需重起 Paper 测试服才能复跑；三个 GUI 已在 v2.0.3 重排版、v2.0.4 统一诊断输出，但仍需真人验收；拖放附魔未真人验证。"},
   R1:  {lvl:"partial", text:"v2.0.1 已重写为「旁路构建候选快照 + 校验 → 一次性替换」：id/重复/别名、max-level、targets、rarity、效果与条件 ID、触发器名、参数类型与未知参数、表达式语法/循环引用/NaN 均有校验，报错带文件+键位；rarities.yml 同批原子提交；非法配置整体拒绝并保留旧快照，新增 /se validate 干跑。待办：延迟任务与状态的处置策略要等 R4/R7 落地。"},
   R2:  {lvl:"partial", text:"v2.0.2 用显式执行链取代 UUID 全局锁：每个原始事件一条链（链 ID + 深度 + 祖先路径 + 共享预算），附魔造成的伤害/真实闪电/药水压入衍生标记并继承父链；A→B→A 在祖先路径上中断，深度与预算可配置（chain.max-depth / effect-budget / allow-derived-triggers）。离线 59 项断言覆盖成环、上限、跨线程预算与异常释放；真实战斗中「合法连锁不被误杀」仍需实机验证。"},
-  R3:  {lvl:"partial", text:"Expressions 已用 ConcurrentHashMap 缓存编译结果；v2.0.4 起有 Diagnostics 可按效果/附魔/触发器记录耗时与异常，可直接作为优化前后的度量工具。缺的是按触发器索引附魔，以及表达式求值的对比基准。"},
+  R3:  {lvl:"partial", text:"v2.0.5 已完成：占位符按等级预解析缓存、变量表改只读视图（不再建 HashMap/装箱）、min/max 去 Stream、链 ID 去 String.format、规范 ID 直接命中、无附魔装备不建空表。同一基准对照：一个效果 465.8ns/3600B → 58.8ns/120B，一次命中 666.5ns/4760B → 149.9ns/926B；表达式语义 81 项断言全绿，除零/NaN/Infinity 约定成文。按触发器建索引实测只省 11.9ns，未做。未验证：真实服务端的 ItemMeta 读取与多线程争用。"},
   R4:  {lvl:"none",    text:"无状态与冷却系统，效果只能即时生效，无法表达层数、充能与持续时间。"},
   R5:  {lvl:"none",    text:"Trigger 是 6 值固定枚举（MELEE_ATTACK / PROJECTILE_HIT / TAKE_DAMAGE / KILL_ENTITY / BLOCK_BREAK / ITEM_DAMAGE）。"},
   R6:  {lvl:"none",    text:"效果直接使用 EffectContext 里的 attacker / victim，没有范围、过滤与排序能力。"},

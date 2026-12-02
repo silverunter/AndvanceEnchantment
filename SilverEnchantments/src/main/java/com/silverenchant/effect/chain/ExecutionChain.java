@@ -145,8 +145,20 @@ public final class ExecutionChain {
         return "ExecutionChain[" + describe() + "]";
     }
 
+    /**
+     * 8 位十六进制短 ID。手写补零而不是 {@code String.format}：
+     * 每条链都要生成一次，格式化器在热路径上明显偏贵。
+     */
     private static String randomId() {
-        return String.format("%08x", (int) RandomSource.nextLong());
+        String hex = Integer.toHexString((int) RandomSource.nextLong());
+        if (hex.length() >= 8) {
+            return hex;
+        }
+        StringBuilder builder = new StringBuilder(8);
+        for (int index = hex.length(); index < 8; index++) {
+            builder.append('0');
+        }
+        return builder.append(hex).toString();
     }
 
     /**

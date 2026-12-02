@@ -29,7 +29,21 @@ public final class Expressions {
     }
 
     /**
-     * 数值格式化：整数不带小数点，其余最多保留三位小数。
+     * 把非有限结果（{@code Infinity}、{@code NaN}）替换成兜底值。
+     *
+     * <p>除零在 IEEE-754 下会得到 {@code Infinity}（{@code 0/0} 得到 {@code NaN}），
+     * 直接拿去算伤害会把整条效果链污染成无效数值。约定：
+     * <ul>
+     *   <li>加载期：非有限的参数值直接判为配置错误，拒绝加载；</li>
+     *   <li>运行期：来自运行数据的表达式（例如占位符为 0）按兜底值处理，并只提示一次。</li>
+     * </ul>
+     */
+    public static double finite(double value, double fallback) {
+        return Double.isFinite(value) ? value : fallback;
+    }
+
+    /**
+     * 数值格式化：整数不带小数点，其余最多保留三位小数，非有限值输出 0。
      */
     public static String format(double value) {
         if (Double.isNaN(value) || Double.isInfinite(value)) {

@@ -28,8 +28,13 @@ public record EnchantSnapshot(Map<String, EnchantDefinition> byId, Map<String, S
         if (id == null) {
             return null;
         }
+        // 物品里存的就是规范 ID（小写），先直接命中，避免每次事件都 toLowerCase 造一个临时串
+        EnchantDefinition definition = byId.get(id);
+        if (definition != null) {
+            return definition;
+        }
         String key = id.toLowerCase(Locale.ROOT);
-        EnchantDefinition definition = byId.get(key);
+        definition = byId.get(key);
         if (definition != null) {
             return definition;
         }

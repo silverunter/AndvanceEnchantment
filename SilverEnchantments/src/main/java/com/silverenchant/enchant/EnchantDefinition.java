@@ -71,6 +71,15 @@ public final class EnchantDefinition {
 
     private final String displayNamePlain;
 
+    /**
+     * 是否有占位符引用了 {@code random}。这类附魔的变量表不能按等级缓存
+     * （每次求值都要重新抽样），退回旧的惰性求值路径。
+     */
+    private final boolean randomBound;
+
+    /** 按等级缓存的占位符解析结果，下标即等级。惰性填充，值是纯函数，并发写入无害。 */
+    private volatile Map<String, Double>[] levelCache;
+
     private EnchantDefinition(Builder builder) {
         this.id = builder.id;
         this.displayName = builder.displayName;
@@ -94,6 +103,20 @@ public final class EnchantDefinition {
         this.triggers = Collections.unmodifiableSet(collected);
         this.sourceFile = builder.sourceFile;
         this.displayNamePlain = Text.plain(displayName);
+        this.randomBound = referencesRandom(builder.placeholders);
+    }
+
+    private static boolean referencesRandom(Map<String, String> placeholders) {
+        // 名为 random 的占位符会覆盖内置随机值，这种极端写法同样退回逐次求值
+        if (placeholders.containsKey("random")) {
+            return true;
+        }
+        for (String expression : placeholders.values()) {
+            if (expression != null && expression.toLowerCase(Locale.ROOT).contains("random")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static Builder builder(String id) {
@@ -202,8 +225,22 @@ public final class EnchantDefinition {
 
     /**
      * 构建求值上下文：level / max_level / random + 该附魔自定义的 placeholder。
+     *
+     * <p>占位符只跟等级有关，按等级解析一次后缓存；每次调用只返回一个只读视图。
+     * 只有占位符引用了 {@code random} 时，才退回每次重新求值的旧路径。</p>
      */
     public Map<String, Double> variables(int level) {
+        Map<String, Double> resolved = cachedPlaceholders(level);
+        if (resolved == null) {
+            return liveVariables(level);
+        }
+        return new Variables(resolved);
+    }
+
+    /**
+     * 旧的逐次求值路径：占位符依赖 {@code random}，或等级超出 {@code 1..maxLevel} 时使用。
+     */
+    private Map<String, Double> liveVariables(int level) {
         Map<String, Double> memo = new HashMap<>();
         Set<String> resolving = new HashSet<>();
         Map<String, Double> lazy = lazyVariables(level, memo, resolving);
@@ -221,6 +258,47 @@ public final class EnchantDefinition {
             }
         }
         return variables;
+    }
+
+    /**
+     * 某个等级下全部占位符的解析结果，{@code null} 表示该附魔不能缓存。
+     */
+    @SuppressWarnings("unchecked")
+    private Map<String, Double> cachedPlaceholders(int level) {
+        if (randomBound || level < 1 || level > maxLevel) {
+            return null;
+        }
+        Map<String, Double>[] table = levelCache;
+        if (table == null) {
+            synchronized (this) {
+                table = levelCache;
+                if (table == null) {
+                    table = (Map<String, Double>[]) new Map<?, ?>[maxLevel + 1];
+                    levelCache = table;
+                }
+            }
+        }
+        Map<String, Double> cached = table[level];
+        if (cached != null) {
+            return cached;
+        }
+
+        Map<String, Double> memo = new HashMap<>();
+        Set<String> resolving = new HashSet<>();
+        Map<String, Double> built = new HashMap<>(8 + placeholders.size() * 2);
+        // 先放内置变量，再放占位符：与旧实现一致，同名占位符可以覆盖内置值
+        built.put("level", (double) level);
+        built.put("max_level", (double) maxLevel);
+        for (String key : placeholders.keySet()) {
+            try {
+                built.put(key, resolvePlaceholder(key, level, memo, resolving));
+            } catch (RuntimeException exception) {
+                built.put(key, 0.0);
+            }
+        }
+        cached = Collections.unmodifiableMap(built);
+        table[level] = cached;
+        return cached;
     }
 
     public double evaluate(String expression, int level) {
@@ -310,18 +388,24 @@ public final class EnchantDefinition {
         }
         String text = raw;
         if (!placeholders.isEmpty()) {
-            Map<String, Double> memo = new HashMap<>();
-            Set<String> resolving = new HashSet<>();
+            // 能缓存时直接取该等级的结果，不再为了显示文本重新求值一遍全部占位符
+            Map<String, Double> cached = cachedPlaceholders(level);
+            Map<String, Double> memo = cached == null ? new HashMap<>() : null;
+            Set<String> resolving = cached == null ? new HashSet<>() : null;
             for (String key : placeholders.keySet()) {
                 String token = "%" + key + "%";
                 if (!text.contains(token)) {
                     continue;
                 }
                 String value;
-                try {
-                    value = Expressions.format(resolvePlaceholder(key, level, memo, resolving));
-                } catch (RuntimeException exception) {
-                    value = "0";
+                if (cached != null) {
+                    value = Expressions.format(cached.getOrDefault(key, 0.0));
+                } else {
+                    try {
+                        value = Expressions.format(resolvePlaceholder(key, level, memo, resolving));
+                    } catch (RuntimeException exception) {
+                        value = "0";
+                    }
                 }
                 text = text.replace(token, value);
             }

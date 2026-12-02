@@ -56,6 +56,10 @@ public final class PluginConfig {
     private int chainEffectBudget;
     private boolean chainAllowDerivedTriggers;
 
+    private boolean diagnosticsEnabled;
+    private long diagnosticsRandomSeed;
+    private int diagnosticsTopEntries;
+
     public PluginConfig(JavaPlugin plugin) {
         this.plugin = plugin;
         load();
@@ -108,6 +112,10 @@ public final class PluginConfig {
         chainMaxDepth = clampInt(config.getInt("chain.max-depth", 2), 0, 8);
         chainEffectBudget = clampInt(config.getInt("chain.effect-budget", 128), 1, 4096);
         chainAllowDerivedTriggers = config.getBoolean("chain.allow-derived-triggers", true);
+
+        diagnosticsEnabled = config.getBoolean("diagnostics.enabled", false);
+        diagnosticsRandomSeed = config.getLong("diagnostics.random-seed", 0L);
+        diagnosticsTopEntries = clampInt(config.getInt("diagnostics.top-entries", 8), 1, 64);
     }
 
     private static int clampInt(int value, int min, int max) {
@@ -259,5 +267,20 @@ public final class PluginConfig {
     /** 附魔造成的伤害是否还能触发附魔。 */
     public boolean chainAllowDerivedTriggers() {
         return chainAllowDerivedTriggers;
+    }
+
+    /** 是否开启诊断统计；关闭时埋点只做一次 volatile 读。 */
+    public boolean diagnosticsEnabled() {
+        return diagnosticsEnabled;
+    }
+
+    /** 随机种子，0 = 系统随机（不可复现）。 */
+    public long diagnosticsRandomSeed() {
+        return diagnosticsRandomSeed;
+    }
+
+    /** /se diag 每类统计展示的条数。 */
+    public int diagnosticsTopEntries() {
+        return diagnosticsTopEntries;
     }
 }

@@ -14,6 +14,7 @@ import com.silverenchant.condition.impl.TimeCondition;
 import com.silverenchant.condition.impl.WeatherCondition;
 import com.silverenchant.condition.impl.WorldCondition;
 import com.silverenchant.condition.impl.YLevelCondition;
+import com.silverenchant.diagnostics.Diagnostics;
 import com.silverenchant.enchant.ConditionConfig;
 import com.silverenchant.effect.Args;
 import com.silverenchant.effect.EffectContext;
@@ -80,6 +81,7 @@ public final class ConditionRegistry {
         for (ConditionConfig config : conditions) {
             EnchantCondition condition = CONDITIONS.get(config.id());
             if (condition == null) {
+                Diagnostics.conditionBlocked(config.id());
                 if (WARNED.add(config.id())) {
                     context.warn("未知条件: " + config.id());
                 }
@@ -90,6 +92,7 @@ public final class ConditionRegistry {
             try {
                 result = condition.test(context, new Args(config.args(), context));
             } catch (RuntimeException exception) {
+                Diagnostics.conditionBlocked(config.id());
                 if (WARNED.add(config.id())) {
                     context.warn("条件 " + config.id() + " 求值失败: " + exception.getMessage());
                 }
@@ -100,6 +103,7 @@ public final class ConditionRegistry {
                 result = !result;
             }
             if (!result) {
+                Diagnostics.conditionBlocked(config.id());
                 return false;
             }
         }

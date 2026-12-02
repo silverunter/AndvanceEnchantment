@@ -240,11 +240,11 @@
       <div class="logo">SE</div>
       <div>
         <h1>SilverEnchantments 开发任务表单</h1>
-        <p>规划 1.0 · 基线 v2.0 / Paper 1.21.4 / Java 21 · <span id="taskCount">13</span> 项任务（R0–R12）</p>
+        <p>规划 2.0 · 基线 v2.0.3 / Paper 1.21.4 / Java 21 · <span id="taskCount">20</span> 项任务（R0–R19）</p>
       </div>
     </div>
     <div class="global-progress">
-      <span class="gp-num"><b id="gpDone">0</b> / <span id="gpTotal">13</span> 已验收</span>
+      <span class="gp-num"><b id="gpDone">0</b> / <span id="gpTotal">20</span> 已验收</span>
       <div class="gp-bar"><i id="gpBar" style="width:0%"></i></div>
     </div>
     <div class="actions">
@@ -325,11 +325,11 @@
 /* ============================ 数据 ============================ */
 const PHASES = [
   {id:"S1", name:"稳定基线",      ids:["R0"]},
-  {id:"S2", name:"安全与热重载",  ids:["R1","R2","R11"]},
+  {id:"S2", name:"安全与热重载",  ids:["R1","R2","R3","R11","R13","R14","R18"]},
   {id:"S3", name:"状态与扩展",    ids:["R4","R5","R6"]},
-  {id:"S4", name:"效果编排",      ids:["R7"]},
-  {id:"S5", name:"内容与共鸣",    ids:["R8","R9"]},
-  {id:"S6", name:"平台化",        ids:["R10","R12"]}
+  {id:"S4", name:"效果编排",      ids:["R7","R15"]},
+  {id:"S5", name:"内容与共鸣",    ids:["R8","R9","R16","R17"]},
+  {id:"S6", name:"平台化",        ids:["R10","R12","R19"]}
 ];
 
 const CONSTRAINTS = [
@@ -354,7 +354,7 @@ const FIELDS = [
 const TASKS = [
   {
     id:"R0", title:"基线验收与兼容性", phase:"S1", priority:"P0", deps:[], version:"2.0.1",
-    goal:"确认 v2.0 可以稳定交付，不增加任何新玩法。这是唯一被文档直接推荐立即执行的任务。",
+    goal:"确认 v2.0 可以稳定交付，不增加任何新玩法。与诊断、配置和战斗安全审计并行推进。",
     items:[
       "检查三个 GUI 页面：附魔百科、附魔详情、装备总览",
       "检查拖放附魔：手持附魔书右键背包物品",
@@ -366,7 +366,7 @@ const TASKS = [
       "补充 README 与旧配置迁移说明（迁移脚本可选）"
     ],
     accept:[
-      "现有 27 项断言重新执行并通过",
+      "重新执行 138 项离线断言与 27 项历史服务端断言",
       "人工 GUI 测试逐项记录结果",
       "旧物品可读取，附魔书转换不丢 PDC",
       "Maven 构建成功，Java 21 字节码兼容",
@@ -375,10 +375,10 @@ const TASKS = [
     risk:"GUI 与拖放只能在真实客户端验证，控制台自测覆盖不到；这类项必须标记为「待人工验证」而不是「已验收」。"
   },
   {
-    id:"R1", title:"配置校验与原子热重载", phase:"S2", priority:"P0", deps:["R0"], version:"2.0.1",
+    id:"R1", title:"配置校验与原子热重载验收", phase:"S2", priority:"P0", deps:["R0"], version:"2.0.1",
     goal:"错误配置不破坏正在运行的附魔系统。",
     items:[
-      "校验未知附魔 ID、重复 ID、效果/条件 ID 拼写",
+      "复验现有 ID、重复 ID、效果/条件 ID 校验；补全语义范围和中间等级检查",
       "校验参数类型、等级范围、目标、稀有度",
       "校验表达式循环引用与非有限数值（NaN / Infinity）",
       "错误信息包含文件路径与具体配置键",
@@ -393,7 +393,7 @@ const TASKS = [
     risk:"重载时旧延迟任务与状态如何处理必须明确，不得隐式清空玩家数据。"
   },
   {
-    id:"R2", title:"触发链与递归保护", phase:"S2", priority:"P0", deps:["R0"], version:"2.0.2",
+    id:"R2", title:"触发链与递归保护验收", phase:"S2", priority:"P0", deps:["R0"], version:"2.0.2",
     goal:"防止吸血、闪电、额外伤害等效果相互触发造成死循环。",
     items:[
       "统一执行上下文：触发链 ID、来源、深度、目标、效果执行预算",
@@ -445,8 +445,8 @@ const TASKS = [
     id:"R5", title:"触发器扩展", phase:"S3", priority:"P1", deps:["R2"], version:"2.2",
     goal:"在现有 6 种触发时机之上扩展，先审计已有覆盖。",
     items:[
-      "候选：ATTACK、DAMAGED、KILL、BLOCK、SHIELD_BREAK",
-      "候选：PROJECTILE_HIT、LAND、SWAP_HAND、ITEM_USE",
+      "保留现有近战、受击、击杀触发器；新增格挡、盾牌破坏",
+      "完善已有 PROJECTILE_HIT（见 R14）；新增落地、换手、物品使用",
       "候选：LOW_HEALTH、COMBAT_ENTER/EXIT、PERIODIC、FATAL_DAMAGE",
       "分批实现，明确事件取消、优先级、原版伤害结算时点"
     ],
@@ -541,7 +541,7 @@ const TASKS = [
     risk:"API 一旦发布就要背兼容包袱，建议先做 @Beta 标注，稳定两个小版本后再冻结。"
   },
   {
-    id:"R11", title:"性能诊断与测试工具", phase:"S2", priority:"P1", deps:["R0"], version:"持续",
+    id:"R11", title:"性能诊断与测试工具", phase:"S2", priority:"P1", deps:[], version:"2.0.4 起持续",
     goal:"让故障可定位、性能可量化。可与其他任务并行推进。",
     items:[
       "按附魔、触发器、效果统计调用次数、耗时、异常",
@@ -586,10 +586,10 @@ const STATUS = {
 
 /* 代码现状：依据 v2.0 源码核对，弥补原文档「未审查源码」的空白 */
 const NOW = {
-  R0:  {lvl:"partial", text:"离线回归 55 项断言全绿（.test/LoadTest.java，覆盖解析/校验/原子重载/随包 9 个附魔自检），另有 R2 的 59 项链路断言（.test/ChainTest.java）；v2.0 的 27 项服务端断言需重起 Paper 测试服才能复跑；三个 GUI 已在 v2.0.3 重排版（统一配色/构件/7×4 布局）与聊天栏文案统一，但仍需真人验收；拖放附魔未真人验证。"},
+  R0:  {lvl:"partial", text:"项目记录：离线回归共 197 项断言通过（R1 55 / R2 59 / UI 24 / R11 59）；v2.0 的 27 项服务端断言需重起 Paper 测试服才能复跑；三个 GUI 已在 v2.0.3 重排版、v2.0.4 统一诊断输出，但仍需真人验收；拖放附魔未真人验证。"},
   R1:  {lvl:"partial", text:"v2.0.1 已重写为「旁路构建候选快照 + 校验 → 一次性替换」：id/重复/别名、max-level、targets、rarity、效果与条件 ID、触发器名、参数类型与未知参数、表达式语法/循环引用/NaN 均有校验，报错带文件+键位；rarities.yml 同批原子提交；非法配置整体拒绝并保留旧快照，新增 /se validate 干跑。待办：延迟任务与状态的处置策略要等 R4/R7 落地。"},
   R2:  {lvl:"partial", text:"v2.0.2 用显式执行链取代 UUID 全局锁：每个原始事件一条链（链 ID + 深度 + 祖先路径 + 共享预算），附魔造成的伤害/真实闪电/药水压入衍生标记并继承父链；A→B→A 在祖先路径上中断，深度与预算可配置（chain.max-depth / effect-budget / allow-derived-triggers）。离线 59 项断言覆盖成环、上限、跨线程预算与异常释放；真实战斗中「合法连锁不被误杀」仍需实机验证。"},
-  R3:  {lvl:"partial", text:"Expressions 已用 ConcurrentHashMap 缓存编译结果；缺的是按触发器索引附魔与耗时/分配度量。"},
+  R3:  {lvl:"partial", text:"Expressions 已用 ConcurrentHashMap 缓存编译结果；v2.0.4 起有 Diagnostics 可按效果/附魔/触发器记录耗时与异常，可直接作为优化前后的度量工具。缺的是按触发器索引附魔，以及表达式求值的对比基准。"},
   R4:  {lvl:"none",    text:"无状态与冷却系统，效果只能即时生效，无法表达层数、充能与持续时间。"},
   R5:  {lvl:"none",    text:"Trigger 是 6 值固定枚举（MELEE_ATTACK / PROJECTILE_HIT / TAKE_DAMAGE / KILL_ENTITY / BLOCK_BREAK / ITEM_DAMAGE）。"},
   R6:  {lvl:"none",    text:"效果直接使用 EffectContext 里的 attacker / victim，没有范围、过滤与排序能力。"},
@@ -597,13 +597,14 @@ const NOW = {
   R8:  {lvl:"none",    text:"现有 9 个附魔都是单一效果 + 条件，尚未验证引擎能否表达叠层、标记引爆这类组合玩法。"},
   R9:  {lvl:"none",    text:"仅有 conflictsOn() 的二选一互斥，没有组合触发的共鸣系统。"},
   R10: {lvl:"partial", text:"已有 SilverEnchantsAPI 11 个静态方法与 2 个事件（可在事件里取消触发），但没有 Effect/Condition/Trigger 注册接口，也没有按世界隔离。"},
-  R11: {lvl:"none",    text:"无任何调用次数、耗时或异常统计，排查只能靠 debug 日志。"},
+  R11: {lvl:"partial", text:"v2.0.4 已实现 diagnostics 包：事件/触发器/附魔/效果/条件的次数与耗时、异常、成环拦截与预算耗尽、在途任务计数（供 R7 接入），/se diag on|off|reset|seed 与 config.yml diagnostics 段，随机源统一到 RandomSource 并支持固定种子复现。离线 59 项断言，实测埋点关闭 0.56ns / 开启 50.8ns 每次。未做：多人压力场景与实机 TPS/MSPT 对照。"},
   R12: {lvl:"none",    text:"配置为手写 YAML，无版本化 schema，也没有导入校验。"}
 };
 const NOW_LABEL = {done:"已具备", partial:"部分具备", none:"未实现"};
 
 /* ============================ 状态 ============================ */
-const KEY = "silverenchant-tasks-v1";
+// v1 导入保留交付记录，旧勾选不映射到新验收项。
+const KEY = "silverenchant-tasks-v2";
 let state = load();
 let ui = {prio:"all", stat:"all", ready:false, q:"", phase:null, open:new Set()};
 
@@ -612,18 +613,19 @@ function blank(){
   for(const task of TASKS){
     t[task.id] = {status:"todo", check:task.accept.map(()=>false), deliver:{}};
   }
-  return {v:1, tasks:t, constraints:CONSTRAINTS.map(()=>false)};
+  return {v:2, tasks:t, constraints:CONSTRAINTS.map(()=>false)};
 }
 function load(){
   try{
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY) || localStorage.getItem("silverenchant-tasks-v1");
     if(!raw) return blank();
     const s = JSON.parse(raw);
     const base = blank();
     for(const id in base.tasks){
       if(s.tasks && s.tasks[id]){
         base.tasks[id].status = s.tasks[id].status || "todo";
-        if(Array.isArray(s.tasks[id].check)) base.tasks[id].check = s.tasks[id].check;
+        if(s.v===2 && Array.isArray(s.tasks[id].check)) base.tasks[id].check = base.tasks[id].check.map((_,i)=>!!s.tasks[id].check[i]);
+        else if(s.v!==2 && base.tasks[id].status==="done") base.tasks[id].status="review";
         if(s.tasks[id].deliver) base.tasks[id].deliver = s.tasks[id].deliver;
       }
     }
@@ -682,9 +684,9 @@ function renderAdvice(){
   const r0 = state.tasks["R0"].status;
   let msg;
   if(r0 !== "done"){
-    msg = "文档结论是：<b>当前只建议执行 R0</b>。已对照 v2.0 源码：R1 的非原子重载、R2 的递归保护是真缺陷而非单纯新增，R11 可独立并行；R0 未验收前不推进其它任务。";
+    msg = "当前优先 <b>R0 真人验收 + R11 诊断</b>。R1/R2 基础实现已存在，不应重复重写；验收后优先 R13/R14 安全审计，再推进状态与编排。";
   }else if(ready.length){
-    msg = "R0 已验收。按阶段策略，接下来优先 <b>R1 / R2</b>（可并行），<b>R11</b> 也可随时插入；<b>R4</b> 要等 R2 完成。";
+    msg = "R0 已验收。优先完成 R1/R2 回归及 R13/R14 安全审计，再按依赖推进 R4/R6/R7；诊断与发布工程可并行。";
   }else{
     msg = "当前没有可执行任务，先检查是否存在被验收项遗漏的任务。";
   }
@@ -896,7 +898,7 @@ document.getElementById("btnExpMd").addEventListener("click", ()=>{
   const L = [];
   L.push("# SilverEnchantments 任务交付记录");
   L.push("");
-  L.push("导出时间："+new Date().toLocaleString("zh-CN")+"　基线：v2.0 / Paper 1.21.4 / Java 21");
+  L.push("导出时间："+new Date().toLocaleString("zh-CN")+"　基线：v2.0.3 / Paper 1.21.4 / Java 21");
   L.push("");
   L.push("## 进度总览");
   L.push("");

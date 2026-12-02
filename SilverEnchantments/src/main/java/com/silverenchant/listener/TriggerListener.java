@@ -3,6 +3,7 @@ package com.silverenchant.listener;
 import com.silverenchant.SilverEnchantments;
 import com.silverenchant.api.event.EnchantTriggerEvent;
 import com.silverenchant.condition.ConditionRegistry;
+import com.silverenchant.diagnostics.Diagnostics;
 import com.silverenchant.effect.Args;
 import com.silverenchant.effect.EffectContext;
 import com.silverenchant.effect.EffectRegistry;
@@ -55,6 +56,7 @@ public final class TriggerListener implements Listener {
         if (plugin == null) {
             return;
         }
+        Diagnostics.event();
         ExecutionChain chain = chainFor(plugin, "damage");
         if (chain == null) {
             return;
@@ -83,6 +85,7 @@ public final class TriggerListener implements Listener {
         if (plugin == null) {
             return;
         }
+        Diagnostics.event();
         Player killer = event.getEntity().getKiller();
         if (killer == null) {
             return;
@@ -101,6 +104,7 @@ public final class TriggerListener implements Listener {
         if (plugin == null) {
             return;
         }
+        Diagnostics.event();
         ExecutionChain chain = chainFor(plugin, "block_break");
         if (chain == null) {
             return;
@@ -115,6 +119,7 @@ public final class TriggerListener implements Listener {
         if (plugin == null) {
             return;
         }
+        Diagnostics.event();
         ExecutionChain chain = chainFor(plugin, "item_damage");
         if (chain == null) {
             return;
@@ -168,6 +173,7 @@ public final class TriggerListener implements Listener {
             return;
         }
 
+        Diagnostics.trigger(trigger.id());
         boolean debug = plugin.config().debug();
         for (Map.Entry<String, Integer> entry : enchants.entrySet()) {
             EnchantDefinition definition = plugin.enchants().get(entry.getKey());
@@ -178,6 +184,7 @@ public final class TriggerListener implements Listener {
             // 祖先路径里已经有这个节点 = 成环，直接跳过（A→B→A 的第二次 A）
             ExecutionChain node = chain.enter(definition.id() + "@" + trigger.id());
             if (node == null) {
+                Diagnostics.chainBlocked();
                 if (debug) {
                     plugin.getLogger().info("[chain " + chain.fingerprint() + "] 跳过成环节点 "
                             + definition.id() + "@" + trigger.id());
@@ -185,6 +192,7 @@ public final class TriggerListener implements Listener {
                 continue;
             }
 
+            long since = Diagnostics.start();
             EffectContext context = new EffectContext(plugin, player, victim, item, definition,
                     entry.getValue(), trigger, event, node);
             if (!ConditionRegistry.testAll(definition.conditions(), context)) {
@@ -199,6 +207,7 @@ public final class TriggerListener implements Listener {
 
             boolean proceed = ChainContext.call(node,
                     () -> execute(plugin, context, definition, trigger, node, debug));
+            Diagnostics.enchant(definition.id(), since, false);
             if (!proceed) {
                 return;
             }
@@ -229,14 +238,18 @@ public final class TriggerListener implements Listener {
             }
 
             if (!node.consume()) {
+                Diagnostics.budgetExhausted();
                 plugin.getLogger().warning("触发链预算耗尽，跳过剩余效果（附魔 " + definition.id()
                         + "，链 " + node.fingerprint() + "）；请检查是否存在异常联动");
                 return false;
             }
 
+            long since = Diagnostics.start();
+            boolean failed = false;
             try {
                 implementation.execute(context, new Args(effect.args(), context));
             } catch (RuntimeException exception) {
+                failed = true;
                 plugin.getLogger().warning("执行效果 " + effect.id() + " 失败（附魔 "
                         + definition.id() + "）: " + exception.getMessage());
                 if (debug) {
@@ -244,6 +257,7 @@ public final class TriggerListener implements Listener {
                 }
                 // 单个效果异常不影响同链的其他附魔与效果
             }
+            Diagnostics.effect(effect.id(), since, failed);
         }
         return true;
     }

@@ -1,5 +1,6 @@
 package com.silverenchant.effect;
 
+import com.silverenchant.diagnostics.RandomSource;
 import com.silverenchant.SilverEnchantments;
 import com.silverenchant.effect.chain.ChainContext;
 import com.silverenchant.effect.chain.ExecutionChain;
@@ -16,7 +17,6 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.Map;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 效果执行上下文：把「谁、用哪件物品、什么附魔、多少级、触发了什么事件」打包在一起。
@@ -165,7 +165,7 @@ public final class EffectContext {
     }
 
     public double random() {
-        return ThreadLocalRandom.current().nextDouble();
+        return RandomSource.nextDouble();
     }
 
     public boolean chance(double probability) {

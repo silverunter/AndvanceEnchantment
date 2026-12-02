@@ -33,7 +33,7 @@ effects:
 ```bash
 cd SilverEnchantments
 mvn clean package
-# 产物：target/SilverEnchantments-2.0.3.jar
+# 产物：target/SilverEnchantments-2.0.4.jar
 ```
 
 把 jar 丢进 `plugins/` 重启即可。首次启动会生成 `config.yml`、`messages.yml`、`rarities.yml` 与 `enchants/` 下的 9 个示例附魔。
@@ -49,12 +49,15 @@ mvn clean package
 # R1 配置校验：passed 55
 # R2 执行链：  passed 59
 # UI 文案：    passed 24
+# R11 诊断：   passed 59
 # 全绿时退出码为 0
 ```
 
 - `.test/LoadTest.java`：用临时目录构造合法与非法配置，断言「非法配置被拒绝且旧快照仍然生效」，并自检随包 9 个附魔。
 - `.test/ChainTest.java`：执行链语义（成环拦截、深度上限、共享预算、线程上下文释放、异常路径清理）。
 - `.test/UiTest.java`：`messages.yml` 键完整性、每条文案都能被 MiniMessage 解析、排版构件（▏ ├ │ ▰▱ » ▸）行为。
+- `.test/DiagTest.java`：诊断统计（关闭零采集、计数/耗时/异常/峰值、排序截断、8 线程并发不丢）、
+  可控随机源（固定种子序列一致、区间边界、种子切换），并打印关闭 / 开启两种状态的埋点开销。
 
 需要真人客户端的部分（三个 GUI 页面、拖放附魔、真实战斗中的链路表现）不在自动化范围内。
 
@@ -139,6 +142,7 @@ src/main/java/com/silverenchant/
 | `/se give <玩家> <id> [等级] [数量]` | `silverenchant.admin` | 发放附魔书 |
 | `/se reload` | `silverenchant.admin` | 热重载配置，校验不通过时保留旧配置 |
 | `/se validate` | `silverenchant.admin` | 只校验不生效（干跑） |
+| `/se diag [on\|off\|reset\|seed <n>]` | `silverenchant.admin` | 查看诊断统计 / 开关采集 / 清零 / 固定随机种子 |
 | `/enchanthelp` | `silverenchant.use` | 帮助 |
 
 ## 配置校验与热重载
@@ -216,6 +220,46 @@ chain:
 延迟任务（R7）必须用 `ChainContext.run(chain, ...)` 把捕获到的链带进后续 tick，
 否则新 tick 的事件会被当作新的原始触发，绕过深度与预算。
 复活旧链前应先调用 `ExecutionChain.expired(ttlMillis)` 判断是否已经过期，避免把早已结束的战斗算进同一条链。
+
+## 诊断与可复现随机
+
+`config.yml` 的 `diagnostics` 段控制统计，默认关闭：
+
+```yaml
+diagnostics:
+  enabled: false    # 关闭时每个埋点只做一次 volatile 读
+  random-seed: 0    # 0 = 系统随机；固定值可复现玩法随机
+  top-entries: 8    # /se diag 每类按累计耗时取前 N 条
+```
+
+`/se diag` 输出：事件数、成环拦截、预算耗尽、在途延迟任务、被条件拦下次数，
+以及按累计耗时排序的效果 / 附魔 / 触发器 / 条件四组明细（调用次数、平均耗时、峰值、异常次数）。
+`/se diag on|off` 只切运行时开关，不改 `config.yml`（下次 reload 会回到配置值）。
+
+埋点位置与口径：
+
+| 统计项 | 记在哪 | 口径 |
+|---|---|---|
+| 事件 | `TriggerListener` 四个入口 | 一个 Bukkit 事件算一次（含怪物打怪物） |
+| 触发器 | `dispatch` | 每次为某触发器扫描一件装备算一次 |
+| 附魔 | 条件通过且 API 未取消后 | 含条件求值 + 效果执行的总耗时 |
+| 效果 | `execute` 每个效果 | 单次 `execute` 耗时，抛异常计入"异常" |
+| 条件拦下 | `ConditionRegistry.testAll` | 不成立 / 未知 / 求值异常，都算拦下 |
+| 成环拦截 / 预算耗尽 | `TriggerListener` | R2 执行链的两个兜底计数 |
+| 在途任务 | `Diagnostics.taskScheduled/Finished` | 供 R7 延迟执行接入，目前恒为 0 |
+
+**实测开销**（离线，JDK 25.0.3 / Windows 11 / 20 核，非服务端 TPS）：
+
+| 状态 | `start()` + `effect()` 一次 | 说明 |
+|---|---|---|
+| 关闭 | 0.56 ns | 一次 volatile 读后返回，不取时间戳 |
+| 开启 | 50.8 ns | 两次 `nanoTime` + `LongAdder` 记账 |
+
+也就是说诊断默认开着也不会拖慢战斗；这组数字是"埋点本身"的成本，不含效果逻辑。
+开启后单条链的额外成本约等于「效果次数 × 50ns」，128 次预算的极端宽链表也只有约 6.4 微秒。
+
+限制（不回避）：固定种子只在单线程 / 单人测试服下严格可复现，多线程并发时取数顺序取决于调度；
+`/se diag seed` 只影响本次运行，reload 后回到 `config.yml` 的值。
 
 ## 界面与文案风格
 

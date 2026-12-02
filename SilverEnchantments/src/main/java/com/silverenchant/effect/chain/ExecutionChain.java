@@ -1,9 +1,9 @@
 package com.silverenchant.effect.chain;
 
+import com.silverenchant.diagnostics.RandomSource;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -146,7 +146,7 @@ public final class ExecutionChain {
     }
 
     private static String randomId() {
-        return String.format("%08x", ThreadLocalRandom.current().nextInt());
+        return String.format("%08x", (int) RandomSource.nextLong());
     }
 
     /**

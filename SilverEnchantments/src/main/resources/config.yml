@@ -22,6 +22,17 @@ chain:
   # 关闭后只有玩家真实出手的事件才会触发附魔
   allow-derived-triggers: true
 
+# 诊断统计：排查性能与异常用，默认关闭（关闭时埋点只做一次 volatile 读）
+diagnostics:
+  # 开启后统计：事件数、各触发器派发次数、各附魔触发次数与耗时、各效果耗时与异常、
+  # 成环拦截次数、预算耗尽次数、被条件拦下次数
+  enabled: false
+  # 随机种子：0 = 系统随机；填固定值（如 42）后玩法随机可复现，
+  # 便于按同一条事件流反复调试。注意多线程并发时取数顺序仍取决于调度
+  random-seed: 0
+  # /se diag 每类统计展示多少条（按累计耗时排序）
+  top-entries: 8
+
 # 物品 Lore 展示
 display:
   enabled: true

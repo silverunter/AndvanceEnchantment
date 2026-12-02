@@ -60,6 +60,17 @@ public final class Messages {
         DEFAULTS.put("info-body", "<dark_gray>│ <gray>{text}");
         DEFAULTS.put("info-level", "<dark_gray>│ <gold>{level} <dark_gray>» <gray>{text}");
         DEFAULTS.put("info-footer", "<dark_gray>━━━━━━━━ <gray>/se list <dark_gray>· <gray>/se book <dark_gray>━━━━━━━━");
+        DEFAULTS.put("diag-header", "<dark_gray>━━━━━━━━ <gradient:#a78bfa:#60a5fa>诊断</gradient> <dark_gray>━━━━━━━━");
+        DEFAULTS.put("diag-status", "<dark_gray>▏ <gray>状态 <dark_gray>» <white>{state} <dark_gray>· <gray>种子 <white>{seed} <dark_gray>· <gray>运行 <white>{uptime}");
+        DEFAULTS.put("diag-counts", "<dark_gray>▏ <gray>事件 <white>{events} <dark_gray>· <gray>成环拦截 <white>{blocked} <dark_gray>· <gray>预算耗尽 <white>{budget} <dark_gray>· <gray>在途任务 <white>{tasks} <dark_gray>· <gray>条件拦下 <white>{conditions}");
+        DEFAULTS.put("diag-section", "<dark_gray>├ <#60a5fa>{title}");
+        DEFAULTS.put("diag-row", "<dark_gray>│ <white>{id} <dark_gray>» <gray>{calls} 次 · {avg}ms/次 · 合计 {total}ms · 峰值 {max}ms{error}");
+        DEFAULTS.put("diag-row-count", "<dark_gray>│ <white>{id} <dark_gray>» <gray>{calls} 次");
+        DEFAULTS.put("diag-empty", "<dark_gray>│ <gray>暂无数据（诊断关闭时不会采集，用 <white>/se diag on</white> 开启）");
+        DEFAULTS.put("diag-hint", "<dark_gray>▏ <gray>/se diag on|off <dark_gray>· <gray>/se diag reset 清零 <dark_gray>· <gray>/se diag seed <n> 固定随机");
+        DEFAULTS.put("diag-toggled", "<green>诊断已{state}。");
+        DEFAULTS.put("diag-reset", "<green>诊断统计已清零。");
+        DEFAULTS.put("diag-seed", "<green>随机种子已设为 <white>{seed}</white>（0 为系统随机）。");
     }
 
     private final JavaPlugin plugin;

@@ -1,5 +1,6 @@
 package com.silverenchant.acquisition;
 
+import com.silverenchant.diagnostics.RandomSource;
 import com.silverenchant.SilverEnchantments;
 import com.silverenchant.config.PluginConfig;
 import com.silverenchant.enchant.EnchantDefinition;
@@ -12,7 +13,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.ThreadLocalRandom;
 
 public final class TableRoller {
 
@@ -48,7 +48,7 @@ public final class TableRoller {
 
         for (int index = 0; index < config.tableMaxEnchants(); index++) {
             double chance = baseChance / Math.pow(config.tableChanceReduction(), index);
-            if (ThreadLocalRandom.current().nextDouble() >= chance) {
+            if (RandomSource.nextDouble() >= chance) {
                 break;
             }
 
@@ -92,7 +92,7 @@ public final class TableRoller {
         int upper = min + (int) Math.round((capped - min) * power);
         upper = Math.max(min, Math.min(capped, upper));
 
-        double roll = Math.pow(ThreadLocalRandom.current().nextDouble(), plugin.config().tableLevelCurve());
+        double roll = Math.pow(RandomSource.nextDouble(), plugin.config().tableLevelCurve());
         int level = min + (int) Math.floor(roll * (upper - min + 1));
         return Math.max(min, Math.min(upper, level));
     }

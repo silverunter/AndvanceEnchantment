@@ -12,6 +12,7 @@ target/
 !.test/LoadTest.java
 !.test/ChainTest.java
 !.test/UiTest.java
+!.test/DiagTest.java
 !.test/run-tests.sh
 
 # IDE

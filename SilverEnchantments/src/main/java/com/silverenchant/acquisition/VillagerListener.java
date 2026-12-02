@@ -1,5 +1,6 @@
 package com.silverenchant.acquisition;
 
+import com.silverenchant.diagnostics.RandomSource;
 import com.silverenchant.SilverEnchantments;
 import com.silverenchant.enchant.EnchantDefinition;
 import com.silverenchant.enchant.EnchantManager;
@@ -14,7 +15,6 @@ import org.bukkit.inventory.MerchantRecipe;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 用自定义附魔书替换图书管理员新生成的附魔书交易。
@@ -52,7 +52,7 @@ public final class VillagerListener implements Listener {
             return;
         }
 
-        if (ThreadLocalRandom.current().nextDouble() < plugin.config().villagerPassThroughChance()) {
+        if (RandomSource.nextDouble() < plugin.config().villagerPassThroughChance()) {
             return;
         }
 
@@ -66,7 +66,7 @@ public final class VillagerListener implements Listener {
         EnchantDefinition.Source source = picked.acquisition().villager();
         int min = Math.max(1, Math.min(source.minLevel(), picked.maxLevel()));
         int max = Math.max(min, Math.min(source.maxLevel(), picked.maxLevel()));
-        int level = ThreadLocalRandom.current().nextInt(min, max + 1);
+        int level = RandomSource.nextInt(min, max);
 
         ItemStack book = plugin.service().createBook(picked, level);
         MerchantRecipe recipe = new MerchantRecipe(book, Math.max(1, original.getMaxUses()));

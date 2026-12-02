@@ -1,5 +1,6 @@
 package com.silverenchant.acquisition;
 
+import com.silverenchant.diagnostics.RandomSource;
 import com.silverenchant.SilverEnchantments;
 import com.silverenchant.enchant.EnchantDefinition;
 import com.silverenchant.enchant.EnchantManager;
@@ -18,7 +19,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 战利品箱 / 钓鱼 / 生物掉落 / 袭击奖励统一走 LootGenerateEvent。
@@ -48,7 +48,7 @@ public final class LootListener implements Listener {
             if (ItemUtils.isEmpty(item) || EnchantStorage.hasAny(item)) {
                 continue;
             }
-            if (ThreadLocalRandom.current().nextDouble() >= plugin.config().lootChance()) {
+            if (RandomSource.nextDouble() >= plugin.config().lootChance()) {
                 continue;
             }
 
@@ -84,7 +84,7 @@ public final class LootListener implements Listener {
                 EnchantDefinition.Source source = picked.acquisition().loot();
                 int min = Math.max(1, Math.min(source.minLevel(), picked.maxLevel()));
                 int max = Math.max(min, Math.min(source.maxLevel(), picked.maxLevel()));
-                changes.put(picked.id(), ThreadLocalRandom.current().nextInt(min, max + 1));
+                changes.put(picked.id(), RandomSource.nextInt(min, max));
             }
 
             if (!changes.isEmpty()) {

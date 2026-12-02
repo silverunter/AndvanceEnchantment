@@ -9,6 +9,7 @@ import com.silverenchant.command.SilverCommand;
 import com.silverenchant.condition.ConditionRegistry;
 import com.silverenchant.config.Messages;
 import com.silverenchant.config.PluginConfig;
+import com.silverenchant.diagnostics.Diagnostics;
 import com.silverenchant.effect.EffectRegistry;
 import com.silverenchant.enchant.EnchantManager;
 import com.silverenchant.enchant.EnchantService;
@@ -69,6 +70,7 @@ public final class SilverEnchantments extends JavaPlugin {
 
         saveDefaultConfig();
         config = new PluginConfig(this);
+        applyDiagnostics();
         messages = new Messages(this);
 
         EffectRegistry.init();
@@ -131,6 +133,7 @@ public final class SilverEnchantments extends JavaPlugin {
         RarityRegistry.apply(rarities);
         enchants.commit(enchantsResult);
         config.load();
+        applyDiagnostics();
         messages.load();
         enchants.log(report);
         if (displayListener != null) {
@@ -139,8 +142,16 @@ public final class SilverEnchantments extends JavaPlugin {
         return new ReloadOutcome(true, report, enchants.size());
     }
 
-    private ReloadOutcome reject(ValidationReport report) {
-        enchants.log(report);
+    /**
+     * 把 config.yml 的诊断开关 / 随机种子 / 报表条数应用到 {@link Diagnostics}。
+     * 启动与每次成功 reload 后都走这里，保证配置与实际行为一致。
+     */
+    private void applyDiagnostics() {
+        Diagnostics.configure(config.diagnosticsEnabled(),
+                config.diagnosticsRandomSeed(), config.diagnosticsTopEntries());
+    }
+
+    private ReloadOutcome reject(ValidationReport report) {        enchants.log(report);
         getLogger().severe("配置重载被拒绝：" + report.summary()
                 + "，运行中的配置保持不变（" + enchants.size() + " 个附魔）");
         return new ReloadOutcome(false, report, enchants.size());

@@ -1,5 +1,6 @@
 package com.silverenchant.enchant;
 
+import com.silverenchant.diagnostics.RandomSource;
 import com.silverenchant.util.ItemUtils;
 import com.silverenchant.validation.Issue;
 import com.silverenchant.validation.ValidationReport;
@@ -231,7 +232,7 @@ public final class EnchantManager {
             return null;
         }
 
-        double roll = java.util.concurrent.ThreadLocalRandom.current().nextDouble() * total;
+        double roll = RandomSource.nextDouble() * total;
         double cumulative = 0;
         EnchantDefinition last = null;
         for (EnchantDefinition definition : pool) {

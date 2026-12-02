@@ -1,5 +1,6 @@
 package com.silverenchant.enchant;
 
+import com.silverenchant.diagnostics.RandomSource;
 import com.silverenchant.effect.Trigger;
 import com.silverenchant.expression.ExpressionException;
 import com.silverenchant.expression.Expressions;
@@ -16,7 +17,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 一个附魔的完整定义，全部来自 {@code enchants/**.yml}，代码中不再硬编码任何数值。
@@ -257,7 +257,7 @@ public final class EnchantDefinition {
                 return switch (name) {
                     case "level" -> (double) level;
                     case "max_level" -> (double) maxLevel;
-                    case "random" -> ThreadLocalRandom.current().nextDouble();
+                    case "random" -> RandomSource.nextDouble();
                     default -> {
                         if (!placeholders.containsKey(name)) {
                             yield null;

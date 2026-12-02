@@ -1,6 +1,10 @@
 package com.silverenchant.command;
 
 import com.silverenchant.SilverEnchantments;
+import com.silverenchant.diagnostics.DiagRow;
+import com.silverenchant.diagnostics.DiagSnapshot;
+import com.silverenchant.diagnostics.Diagnostics;
+import com.silverenchant.diagnostics.RandomSource;
 import com.silverenchant.enchant.EnchantDefinition;
 import com.silverenchant.enchant.EnchantService;
 import com.silverenchant.enchant.EnchantStorage;
@@ -30,7 +34,7 @@ import java.util.Locale;
 public final class SilverCommand implements TabExecutor {
 
     private static final List<String> SUBCOMMANDS = List.of(
-            "help", "list", "info", "apply", "remove", "give", "book", "equipment", "reload", "validate");
+            "help", "list", "info", "apply", "remove", "give", "book", "equipment", "reload", "validate", "diag");
 
     /** 聊天栏里最多展示多少条配置问题，其余的写到控制台。 */
     private static final int MAX_ISSUES_IN_CHAT = 5;
@@ -70,6 +74,7 @@ public final class SilverCommand implements TabExecutor {
             case "equipment" -> openEquipment(sender);
             case "reload" -> reload(sender);
             case "validate" -> validate(sender);
+            case "diag" -> diag(sender, args);
             default -> plugin.messages().send(sender, "usage", "usage", "/se help");
         }
         return true;
@@ -402,8 +407,7 @@ public final class SilverCommand implements TabExecutor {
     /**
      * 只校验不生效：适合改完配置先确认没问题再 reload。
      */
-    private void validate(CommandSender sender) {
-        if (!sender.hasPermission("silverenchant.admin")) {
+    private void validate(CommandSender sender) {        if (!sender.hasPermission("silverenchant.admin")) {
             plugin.messages().send(sender, "no-permission");
             return;
         }
@@ -419,6 +423,106 @@ public final class SilverCommand implements TabExecutor {
         if (report.warningCount() > 0) {
             printIssues(sender, report);
         }
+    }
+
+    // ------------------------------------------------------------------
+    // 诊断
+    // ------------------------------------------------------------------
+
+    private void diag(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("silverenchant.admin")) {
+            plugin.messages().send(sender, "no-permission");
+            return;
+        }
+        String action = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "show";
+        switch (action) {
+            case "on" -> {
+                Diagnostics.setEnabled(true);
+                plugin.messages().send(sender, "diag-toggled", "state", "已开启");
+            }
+            case "off" -> {
+                Diagnostics.setEnabled(false);
+                plugin.messages().send(sender, "diag-toggled", "state", "已关闭");
+            }
+            case "reset" -> {
+                Diagnostics.reset();
+                plugin.messages().send(sender, "diag-reset");
+            }
+            case "seed" -> {
+                if (args.length < 3) {
+                    plugin.messages().send(sender, "usage", "usage", "/se diag seed <0|正整数>");
+                    return;
+                }
+                long value;
+                try {
+                    value = Long.parseLong(args[2]);
+                } catch (NumberFormatException exception) {
+                    plugin.messages().send(sender, "usage", "usage", "/se diag seed <0|正整数>");
+                    return;
+                }
+                RandomSource.seed(value);
+                plugin.messages().send(sender, "diag-seed", "seed", value == 0 ? "随机" : String.valueOf(value));
+            }
+            default -> showDiag(sender);
+        }
+    }
+
+    private void showDiag(CommandSender sender) {
+        DiagSnapshot snapshot = Diagnostics.snapshot();
+        plugin.messages().sendRaw(sender, "diag-header");
+        plugin.messages().sendRaw(sender, "diag-status",
+                "state", snapshot.enabled() ? "已开启" : "已关闭",
+                "seed", snapshot.seed() == 0 ? "随机" : String.valueOf(snapshot.seed()),
+                "uptime", uptime(snapshot.uptimeMillis()));
+        plugin.messages().sendRaw(sender, "diag-counts",
+                "events", snapshot.events(),
+                "blocked", snapshot.chainBlocked(),
+                "budget", snapshot.budgetExhausted(),
+                "tasks", snapshot.pendingTasks(),
+                "conditions", snapshot.conditionFailures());
+
+        section(sender, "效果耗时", snapshot.effects());
+        section(sender, "附魔触发", snapshot.enchants());
+        section(sender, "触发器派发", snapshot.triggers());
+        section(sender, "条件拦下", snapshot.conditions());
+
+        if (snapshot.empty()) {
+            plugin.messages().sendRaw(sender, "diag-empty");
+        }
+        plugin.messages().sendRaw(sender, "diag-hint");
+    }
+
+    private void section(CommandSender sender, String title, List<DiagRow> rows) {
+        if (rows.isEmpty()) {
+            return;
+        }
+        plugin.messages().sendRaw(sender, "diag-section", "title", title);
+        for (DiagRow row : rows) {
+            if (row.nanos() == 0L) {
+                plugin.messages().sendRaw(sender, "diag-row-count", "id", row.id(), "calls", row.calls());
+                continue;
+            }
+            plugin.messages().sendRaw(sender, "diag-row",
+                    "id", row.id(),
+                    "calls", row.calls(),
+                    "avg", String.format(Locale.ROOT, "%.3f", row.avgMicros() / 1000.0),
+                    "total", String.format(Locale.ROOT, "%.2f", row.totalMillis()),
+                    "max", String.format(Locale.ROOT, "%.2f", row.maxMicros() / 1000.0),
+                    "error", row.errors() > 0 ? " <dark_gray>· <red>" + row.errors() + " 次异常" : "");
+        }
+    }
+
+    private static String uptime(long millis) {
+        long seconds = millis / 1000;
+        long minutes = seconds / 60;
+        long hours = minutes / 60;
+        if (hours > 0) {
+            return hours + "h " + String.format(Locale.ROOT, "%02d", minutes % 60) + "m";
+        }
+        if (minutes > 0) {
+            return minutes + "m " + String.format(Locale.ROOT, "%02d", seconds % 60) + "s";
+        }
+        return seconds + "s";
     }
 
     private void printIssues(CommandSender sender, ValidationReport report) {
@@ -477,6 +581,15 @@ public final class SilverCommand implements TabExecutor {
                     }
                     return result;
                 }
+                case "diag" -> {
+                    List<String> result = new ArrayList<>();
+                    for (String option : List.of("on", "off", "reset", "seed")) {
+                        if (option.startsWith(args[1].toLowerCase(Locale.ROOT))) {
+                            result.add(option);
+                        }
+                    }
+                    return result;
+                }
                 case "give" -> {
                     return Bukkit.getOnlinePlayers().stream()
                             .map(Player::getName)
@@ -501,7 +614,7 @@ public final class SilverCommand implements TabExecutor {
 
     private boolean allowed(CommandSender sender, String sub) {
         return switch (sub) {
-            case "apply", "remove", "give", "reload", "validate" -> sender.hasPermission("silverenchant.admin");
+            case "apply", "remove", "give", "reload", "validate", "diag" -> sender.hasPermission("silverenchant.admin");
             default -> sender.hasPermission("silverenchant.use");
         };
     }

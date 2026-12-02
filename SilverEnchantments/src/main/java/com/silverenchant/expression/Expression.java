@@ -1,5 +1,6 @@
 package com.silverenchant.expression;
 
+import com.silverenchant.diagnostics.RandomSource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -238,7 +239,7 @@ public final class Expression {
                     return switch (name) {
                         case "pi" -> variables -> Math.PI;
                         case "e" -> variables -> Math.E;
-                        case "random" -> variables -> Math.random();
+                        case "random" -> variables -> RandomSource.nextDouble();
                         default -> throw new ExpressionException("未知标识符: " + name);
                     };
                 }

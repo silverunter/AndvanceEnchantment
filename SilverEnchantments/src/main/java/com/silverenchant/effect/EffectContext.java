@@ -5,6 +5,8 @@ import com.silverenchant.SilverEnchantments;
 import com.silverenchant.effect.chain.ChainContext;
 import com.silverenchant.effect.chain.ExecutionChain;
 import com.silverenchant.enchant.EnchantDefinition;
+import com.silverenchant.state.Scope;
+import com.silverenchant.state.StateKey;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
@@ -214,6 +216,55 @@ public final class EffectContext {
 
     public void cancelDamage() {
         setDamage(0);
+    }
+
+    // ------------------------------------------------------------------
+    // 状态与冷却
+    // ------------------------------------------------------------------
+
+    /** 当前服务端 tick；状态过期都按它计算。 */
+    public long tick() {
+        return plugin.states().now();
+    }
+
+    public StateKey stateKey(Scope scope, String name) {
+        return plugin.states().keyOf(this, scope, name);
+    }
+
+    public double state(Scope scope, String name) {
+        return plugin.states().value(this, scope, name);
+    }
+
+    /**
+     * 累加状态值。
+     *
+     * @param cap 大于 0 时是上限
+     * @param ttl 持续时间（tick），&lt;= 0 表示永不过期（TARGET / PAIR 会补默认时长）
+     * @return 写入后的数值
+     */
+    public double addState(Scope scope, String name, double delta, double cap, long ttl) {
+        return plugin.states().add(this, scope, name, delta, cap, ttl);
+    }
+
+    public double setState(Scope scope, String name, double value, long ttl) {
+        return plugin.states().set(this, scope, name, value, ttl);
+    }
+
+    public boolean clearState(Scope scope, String name) {
+        return plugin.states().clear(this, scope, name);
+    }
+
+    /**
+     * 尝试占用一次冷却。
+     *
+     * @return {@code false} 表示仍在冷却中，调用方应跳过这次效果
+     */
+    public boolean cooldown(Scope scope, String name, long ticks) {
+        return plugin.states().tryCooldown(this, scope, name, ticks);
+    }
+
+    public long cooldownRemaining(Scope scope, String name) {
+        return plugin.states().remaining(this, scope, name);
     }
 
     // ------------------------------------------------------------------

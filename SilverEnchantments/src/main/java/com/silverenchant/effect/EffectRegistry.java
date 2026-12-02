@@ -15,6 +15,9 @@ import com.silverenchant.effect.impl.LightningEffect;
 import com.silverenchant.effect.impl.ParticleEffect;
 import com.silverenchant.effect.impl.PotionEffectAction;
 import com.silverenchant.effect.impl.SoundEffect;
+import com.silverenchant.effect.impl.StateAddEffect;
+import com.silverenchant.effect.impl.StateClearEffect;
+import com.silverenchant.effect.impl.StateSetEffect;
 import com.silverenchant.effect.impl.XpEffect;
 
 import java.util.LinkedHashMap;
@@ -51,6 +54,9 @@ public final class EffectRegistry {
         register(new DurabilityEffect());
         register(new SoundEffect());
         register(new ParticleEffect());
+        register(new StateAddEffect());
+        register(new StateSetEffect());
+        register(new StateClearEffect());
     }
 
     public static void register(EnchantEffect effect) {

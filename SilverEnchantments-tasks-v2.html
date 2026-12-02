@@ -586,11 +586,11 @@ const STATUS = {
 
 /* 代码现状：依据 v2.0 源码核对，弥补原文档「未审查源码」的空白 */
 const NOW = {
-  R0:  {lvl:"partial", text:"项目记录：离线回归共 278 项断言通过（R1 55 / R2 59 / UI 24 / R11 59 / R3 81）；v2.0 的 27 项服务端断言需重起 Paper 测试服才能复跑；三个 GUI 已在 v2.0.3 重排版、v2.0.4 统一诊断输出，但仍需真人验收；拖放附魔未真人验证。"},
-  R1:  {lvl:"partial", text:"v2.0.1 已重写为「旁路构建候选快照 + 校验 → 一次性替换」：id/重复/别名、max-level、targets、rarity、效果与条件 ID、触发器名、参数类型与未知参数、表达式语法/循环引用/NaN 均有校验，报错带文件+键位；rarities.yml 同批原子提交；非法配置整体拒绝并保留旧快照，新增 /se validate 干跑。待办：延迟任务与状态的处置策略要等 R4/R7 落地。"},
+  R0:  {lvl:"partial", text:"项目记录：离线回归共 382 项断言通过（R1 71 / R2 59 / UI 24 / R11 59 / R3 81 / R4 88）；v2.0 的 27 项服务端断言需重起 Paper 测试服才能复跑；三个 GUI 已在 v2.0.3 重排版、v2.0.4 统一诊断输出，但仍需真人验收；拖放附魔未真人验证。"},
+  R1:  {lvl:"partial", text:"v2.0.1 已重写为「旁路构建候选快照 + 校验 → 一次性替换」：id/重复/别名、max-level、targets、rarity、效果与条件 ID、触发器名、参数类型与未知参数、表达式语法/循环引用/NaN 均有校验，报错带文件+键位；rarities.yml 同批原子提交；非法配置整体拒绝并保留旧快照，新增 /se validate 干跑。状态与冷却的新键（cooldown / cooldown-scope / scope / state 条件）已纳入同一套校验；待办：延迟任务（R7）的取消与快照替换策略。"},
   R2:  {lvl:"partial", text:"v2.0.2 用显式执行链取代 UUID 全局锁：每个原始事件一条链（链 ID + 深度 + 祖先路径 + 共享预算），附魔造成的伤害/真实闪电/药水压入衍生标记并继承父链；A→B→A 在祖先路径上中断，深度与预算可配置（chain.max-depth / effect-budget / allow-derived-triggers）。离线 59 项断言覆盖成环、上限、跨线程预算与异常释放；真实战斗中「合法连锁不被误杀」仍需实机验证。"},
   R3:  {lvl:"partial", text:"v2.0.5 已完成：占位符按等级预解析缓存、变量表改只读视图（不再建 HashMap/装箱）、min/max 去 Stream、链 ID 去 String.format、规范 ID 直接命中、无附魔装备不建空表。同一基准对照：一个效果 465.8ns/3600B → 58.8ns/120B，一次命中 666.5ns/4760B → 149.9ns/926B；表达式语义 81 项断言全绿，除零/NaN/Infinity 约定成文。按触发器建索引实测只省 11.9ns，未做。未验证：真实服务端的 ItemMeta 读取与多线程争用。"},
-  R4:  {lvl:"none",    text:"无状态与冷却系统，效果只能即时生效，无法表达层数、充能与持续时间。"},
+  R4:  {lvl:"partial", text:"v2.1.0 已实现 state/：StateStore 纯内存按 tick 计时，StateService 负责 Bukkit 适配；作用域 player/item/target/pair，item 身份存 PDC se_uid（复制品共享冷却，因此复制无法绕过）；新增 state_add/state_set/state_clear 与 state 条件，任意效果可写 cooldown（秒，支持表达式）+ cooldown-scope。退出/死亡/换世界清玩家与目标相关条目，实体死亡清目标条目，reload 保留现存附魔的状态、删除失效附魔的条目并重读容量，重启全部清空（不落盘）；target/pair 未写 duration 时补默认 8 秒防泄漏；条目上限拒绝新键并计数，冷却表满则放行本次（不静默锁玩法）。离线 88 项断言（累积/上限/过期/清除/切换目标/冷却隔离/并发/溢出/重载保留）全绿，实测 add 32ns、value 6ns、冷却组合 39ns。未验证：真人手感、真实 TPS 下的冷却、scope:item 在护甲/副手/损坏物品上的 PDC 持久性。"},
   R5:  {lvl:"none",    text:"Trigger 是 6 值固定枚举（MELEE_ATTACK / PROJECTILE_HIT / TAKE_DAMAGE / KILL_ENTITY / BLOCK_BREAK / ITEM_DAMAGE）。"},
   R6:  {lvl:"none",    text:"效果直接使用 EffectContext 里的 attacker / victim，没有范围、过滤与排序能力。"},
   R7:  {lvl:"none",    text:"效果均为单动作即时执行，无顺序编排、延迟与局部变量。"},

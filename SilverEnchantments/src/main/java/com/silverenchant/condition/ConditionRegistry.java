@@ -9,6 +9,7 @@ import com.silverenchant.condition.impl.PermissionCondition;
 import com.silverenchant.condition.impl.PotionCondition;
 import com.silverenchant.condition.impl.SneakingCondition;
 import com.silverenchant.condition.impl.SprintingCondition;
+import com.silverenchant.condition.impl.StateCondition;
 import com.silverenchant.condition.impl.TargetTypeCondition;
 import com.silverenchant.condition.impl.TimeCondition;
 import com.silverenchant.condition.impl.WeatherCondition;
@@ -54,6 +55,7 @@ public final class ConditionRegistry {
         register(new FireCondition());
         register(new YLevelCondition());
         register(new BlockTypeCondition());
+        register(new StateCondition());
     }
 
     public static void register(EnchantCondition condition) {

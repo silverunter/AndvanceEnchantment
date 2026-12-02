@@ -2,6 +2,7 @@ import com.silverenchant.enchant.EnchantDefinition;
 import com.silverenchant.enchant.EnchantManager;
 import com.silverenchant.enchant.LoadResult;
 import com.silverenchant.enchant.Rarity;
+import com.silverenchant.state.Scope;
 
 import java.io.File;
 import java.io.IOException;
@@ -67,6 +68,10 @@ public final class LoadTest {
         shippedConfigsPass();
         emptyArgumentRejected();
         loadOrderPreserved();
+        stateAndCooldownParsed();
+        negativeCooldownRejected();
+        nonNumericCooldownRejected();
+        invalidScopeRejected();
 
         System.out.println();
         System.out.println("=====================================");
@@ -451,6 +456,100 @@ public final class LoadTest {
             order.add(definition.id());
         }
         check("加载顺序按文件名稳定: " + order, order.equals(List.of("a", "b", "c")));
+    }
+
+    // ------------------------------------------------------------------
+    // R4：状态与冷却
+    // ------------------------------------------------------------------
+
+    private static void stateAndCooldownParsed() throws IOException {
+        EnchantManager manager = managerFor(Map.of("combo.yml", """
+                id: combo
+                max-level: 3
+                targets: [DIAMOND_SWORD]
+                effects:
+                  - id: state_add
+                    triggers: [melee_attack]
+                    key: stack
+                    scope: pair
+                    amount: 1
+                    max: "3 + %level%"
+                    duration: 4
+                    cooldown: "1.5 - 0.25 * %level%"
+                    cooldown-scope: pair
+                  - id: state_clear
+                    triggers: [take_damage]
+                    key: stack
+                    scope: pair
+                conditions:
+                  - id: state
+                    key: stack
+                    scope: pair
+                    min: 2
+                """));
+        LoadResult result = manager.load(rarities, fallback);
+        check("状态与冷却配置被接受", result.accepted());
+        check("状态配置没有警告（实际 " + result.warningCount() + "）", result.warningCount() == 0);
+        EnchantDefinition definition = manager.get("combo");
+        check("附魔加载成功", definition != null);
+        if (definition == null || definition.effects().size() != 2) {
+            check("状态效果数量为 2", false);
+            return;
+        }
+        check("状态效果数量为 2", true);
+        check("cooldown 被识别", definition.effects().get(0).hasCooldown());
+        check("cooldown 表达式原样保留",
+                "1.5 - 0.25 * %level%".equals(definition.effects().get(0).cooldown()));
+        check("cooldown-scope 解析为 pair", definition.effects().get(0).cooldownScope() == Scope.PAIR);
+        check("未写 cooldown 时没有冷却", !definition.effects().get(1).hasCooldown());
+        check("冷却作用域默认 player", definition.effects().get(1).cooldownScope() == Scope.PLAYER);
+        check("冷却表达式可按等级求值",
+                close(definition.evaluate(definition.effects().get(0).cooldown(), 2), 1.0));
+    }
+
+    private static void negativeCooldownRejected() throws IOException {
+        EnchantManager manager = managerFor(Map.of("a.yml", """
+                id: a
+                targets: [DIAMOND_SWORD]
+                effects:
+                  - id: damage_add
+                    triggers: [melee_attack]
+                    amount: 1
+                    cooldown: -2
+                """));
+        LoadResult result = manager.load(rarities, fallback);
+        check("负冷却被拒绝", !result.accepted());
+        check("负冷却定位到 cooldown", contains(result, "cooldown"));
+    }
+
+    private static void nonNumericCooldownRejected() throws IOException {
+        EnchantManager manager = managerFor(Map.of("a.yml", """
+                id: a
+                targets: [DIAMOND_SWORD]
+                effects:
+                  - id: damage_add
+                    triggers: [melee_attack]
+                    amount: 1
+                    cooldown: soon
+                """));
+        LoadResult result = manager.load(rarities, fallback);
+        check("非数值冷却被拒绝", !result.accepted());
+        check("非数值冷却给出表达式提示", contains(result, "秒数或数值表达式"));
+    }
+
+    private static void invalidScopeRejected() throws IOException {
+        EnchantManager manager = managerFor(Map.of("a.yml", """
+                id: a
+                targets: [DIAMOND_SWORD]
+                effects:
+                  - id: state_add
+                    triggers: [melee_attack]
+                    key: stack
+                    scope: everyone
+                """));
+        LoadResult result = manager.load(rarities, fallback);
+        check("未知作用域被拒绝", !result.accepted());
+        check("未知作用域列出可选值", contains(result, "player / item / target / pair"));
     }
 
     // ------------------------------------------------------------------

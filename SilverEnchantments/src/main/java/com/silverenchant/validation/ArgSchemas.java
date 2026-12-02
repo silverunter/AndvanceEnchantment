@@ -22,7 +22,9 @@ public final class ArgSchemas {
         /** 布尔值。 */
         BOOL,
         /** 字符串列表，也接受逗号分隔的单个字符串。 */
-        LIST
+        LIST,
+        /** 作用域枚举：player / item / target / pair。 */
+        SCOPE
     }
 
     private static final Map<String, Map<String, Kind>> EFFECTS = new LinkedHashMap<>();
@@ -55,6 +57,21 @@ public final class ArgSchemas {
                 "count", Kind.NUMBER,
                 "offset", Kind.NUMBER,
                 "extra", Kind.NUMBER));
+        // 通用状态：连击层数、计数、充能、标记都走这三个
+        effect("state_add", Map.of(
+                "key", Kind.TEXT,
+                "scope", Kind.SCOPE,
+                "amount", Kind.NUMBER,
+                "max", Kind.NUMBER,
+                "duration", Kind.NUMBER));
+        effect("state_set", Map.of(
+                "key", Kind.TEXT,
+                "scope", Kind.SCOPE,
+                "value", Kind.NUMBER,
+                "duration", Kind.NUMBER));
+        effect("state_clear", Map.of(
+                "key", Kind.TEXT,
+                "scope", Kind.SCOPE));
 
         condition("chance", Map.of("chance", Kind.NUMBER));
         condition("permission", Map.of("permission", Kind.TEXT));
@@ -70,6 +87,11 @@ public final class ArgSchemas {
         condition("on-fire", Map.of("target", Kind.TEXT));
         condition("block-type", Map.of("blocks", Kind.LIST));
         condition("y-level", Map.of("above", Kind.NUMBER, "below", Kind.NUMBER));
+        condition("state", Map.of(
+                "key", Kind.TEXT,
+                "scope", Kind.SCOPE,
+                "min", Kind.NUMBER,
+                "max", Kind.NUMBER));
     }
 
     private ArgSchemas() {

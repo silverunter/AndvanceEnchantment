@@ -2,6 +2,7 @@ package com.silverenchant.enchant;
 
 import com.silverenchant.effect.EffectRegistry;
 import com.silverenchant.effect.Trigger;
+import com.silverenchant.state.Scope;
 import com.silverenchant.validation.ArgSchemas;
 import com.silverenchant.validation.ExpressionProbe;
 import com.silverenchant.validation.Issue;
@@ -33,7 +34,8 @@ public final class EnchantLoader {
 
     private static final Pattern ID_PATTERN = Pattern.compile("[a-z0-9_-]{1,48}");
     private static final Pattern VARIABLE_PATTERN = Pattern.compile("[a-z0-9_]{1,48}");
-    private static final Set<String> EFFECT_META_KEYS = Set.of("id", "triggers", "conditions");
+    private static final Set<String> EFFECT_META_KEYS =
+            Set.of("id", "triggers", "conditions", "cooldown", "cooldown-scope");
     private static final Set<String> CONDITION_META_KEYS = Set.of("id", "invert");
 
     /** 1.21.4 原版附魔键名，用于判定 conflicts 里的原版条目是否拼写正确。 */
@@ -402,7 +404,35 @@ public final class EnchantLoader {
 
         List<ConditionConfig> conditions = readConditions(raw.get("conditions"), path + ".conditions", rel, issues);
 
-        return new EffectConfig(effectId, List.copyOf(triggers), conditions, Map.copyOf(args));
+        String cooldown = null;
+        Object rawCooldown = metaValue(raw, "cooldown");
+        if (rawCooldown instanceof Number || rawCooldown instanceof String) {
+            String text = String.valueOf(rawCooldown).trim();
+            if (text.isEmpty()) {
+                issues.add(Issue.error(rel, path + ".cooldown",
+                        "cooldown 不能为空（不需要冷却请删掉该键）"));
+            } else {
+                cooldown = text;
+            }
+        } else if (rawCooldown != null) {
+            issues.add(Issue.error(rel, path + ".cooldown",
+                    "cooldown 必须是秒数或表达式，当前为 " + typeName(rawCooldown)));
+        }
+
+        Scope cooldownScope = Scope.PLAYER;
+        Object rawScope = metaValue(raw, "cooldown-scope");
+        if (rawScope != null) {
+            Scope parsed = Scope.parse(String.valueOf(rawScope));
+            if (parsed == null) {
+                issues.add(Issue.error(rel, path + ".cooldown-scope",
+                        "cooldown-scope 只能是 player / item / target / pair，当前为 " + rawScope));
+            } else {
+                cooldownScope = parsed;
+            }
+        }
+
+        return new EffectConfig(effectId, List.copyOf(triggers), conditions, Map.copyOf(args),
+                cooldown, cooldownScope);
     }
 
     private List<ConditionConfig> readConditions(Object raw, String path, String rel, List<Issue> issues) {
@@ -570,6 +600,7 @@ public final class EnchantLoader {
             }
             validateArgs(ArgSchemas.effect(effectId), argsOf(map, EFFECT_META_KEYS),
                     definition, rel, path, issues);
+            validateCooldown(metaValue(map, "cooldown"), definition, rel, path + ".cooldown", issues);
             validateConditionArgs(map.get("conditions"), path + ".conditions", definition, rel, issues);
         }
     }
@@ -624,6 +655,12 @@ public final class EnchantLoader {
                         issues.add(Issue.error(rel, argPath, "参数应为列表，实际是映射"));
                     }
                 }
+                case SCOPE -> {
+                    if (Scope.parse(value == null ? null : String.valueOf(value)) == null) {
+                        issues.add(Issue.error(rel, argPath,
+                                "作用域只能是 player / item / target / pair，当前为 " + value));
+                    }
+                }
             }
         }
     }
@@ -659,6 +696,48 @@ public final class EnchantLoader {
                 }
             } catch (RuntimeException exception) {
                 issues.add(Issue.error(rel, path, "表达式 '" + expression + "' 无法求值（第 "
+                        + level + " 级）: " + describe(exception)));
+                return;
+            }
+        }
+    }
+
+    /**
+     * 冷却：秒数或表达式，必须是非负有限值。0 表示没有冷却（等价于不写）。
+     */
+    private void validateCooldown(Object value, EnchantDefinition definition, String rel, String path,
+                                  List<Issue> issues) {
+        if (value == null) {
+            return;
+        }
+        if (value instanceof Number number) {
+            double seconds = number.doubleValue();
+            if (!Double.isFinite(seconds) || seconds < 0) {
+                issues.add(Issue.error(rel, path, "冷却必须是 >= 0 的有限秒数，当前为 " + value));
+            }
+            return;
+        }
+        if (!(value instanceof String text)) {
+            return; // 类型错误在 readEffect 里已经报过
+        }
+        String expression = text.trim();
+        if (expression.isEmpty()) {
+            return; // 空值在 readEffect 里已经报过
+        }
+        if (!ExpressionProbe.looksNumeric(expression)) {
+            issues.add(Issue.error(rel, path, "冷却应为秒数或数值表达式，当前为 '" + expression + "'"));
+            return;
+        }
+        for (int level : levels(definition.maxLevel())) {
+            try {
+                double seconds = definition.evaluate(expression, level);
+                if (!Double.isFinite(seconds) || seconds < 0) {
+                    issues.add(Issue.error(rel, path, "第 " + level + " 级冷却不是 >= 0 的有限秒数: "
+                            + seconds + "（表达式 '" + expression + "'）"));
+                    return;
+                }
+            } catch (RuntimeException exception) {
+                issues.add(Issue.error(rel, path, "冷却表达式 '" + expression + "' 无法求值（第 "
                         + level + " 级）: " + describe(exception)));
                 return;
             }
@@ -724,6 +803,16 @@ public final class EnchantLoader {
     private static int[] levels(int maxLevel) {
         int max = Math.max(1, maxLevel);
         return max == 1 ? new int[]{1} : new int[]{1, max};
+    }
+
+    /** 大小写不敏感地读取效果元数据键（cooldown / cooldown-scope 不算效果参数）。 */
+    private static Object metaValue(Map<?, ?> raw, String key) {
+        for (Map.Entry<?, ?> entry : raw.entrySet()) {
+            if (String.valueOf(entry.getKey()).equalsIgnoreCase(key)) {
+                return entry.getValue();
+            }
+        }
+        return null;
     }
 
     private static Map<String, Object> argsOf(Map<?, ?> raw, Set<String> metaKeys) {

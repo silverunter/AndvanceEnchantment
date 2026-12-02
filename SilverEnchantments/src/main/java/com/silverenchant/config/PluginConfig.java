@@ -60,6 +60,11 @@ public final class PluginConfig {
     private long diagnosticsRandomSeed;
     private int diagnosticsTopEntries;
 
+    private boolean stateEnabled;
+    private int stateMaxEntries;
+    private int stateSweepInterval;
+    private int stateDefaultDuration;
+
     public PluginConfig(JavaPlugin plugin) {
         this.plugin = plugin;
         load();
@@ -116,6 +121,11 @@ public final class PluginConfig {
         diagnosticsEnabled = config.getBoolean("diagnostics.enabled", false);
         diagnosticsRandomSeed = config.getLong("diagnostics.random-seed", 0L);
         diagnosticsTopEntries = clampInt(config.getInt("diagnostics.top-entries", 8), 1, 64);
+
+        stateEnabled = config.getBoolean("state.enabled", true);
+        stateMaxEntries = clampInt(config.getInt("state.max-entries", 4096), 64, 262_144);
+        stateSweepInterval = clampInt(config.getInt("state.sweep-interval", 100), 20, 72_000);
+        stateDefaultDuration = clampInt(config.getInt("state.default-duration", 8), 1, 3_600);
     }
 
     private static int clampInt(int value, int min, int max) {
@@ -282,5 +292,25 @@ public final class PluginConfig {
     /** /se diag 每类统计展示的条数。 */
     public int diagnosticsTopEntries() {
         return diagnosticsTopEntries;
+    }
+
+    /** 是否启用通用状态与冷却。 */
+    public boolean stateEnabled() {
+        return stateEnabled;
+    }
+
+    /** 状态条目上限（状态与冷却各自计算）。 */
+    public int stateMaxEntries() {
+        return stateMaxEntries;
+    }
+
+    /** 过期状态清扫间隔（tick）。 */
+    public int stateSweepInterval() {
+        return stateSweepInterval;
+    }
+
+    /** TARGET / PAIR 作用域没写 duration 时使用的默认持续时间（秒）。 */
+    public int stateDefaultDuration() {
+        return stateDefaultDuration;
     }
 }

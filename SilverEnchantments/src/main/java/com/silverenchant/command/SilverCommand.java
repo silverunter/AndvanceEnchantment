@@ -11,6 +11,7 @@ import com.silverenchant.enchant.EnchantStorage;
 import com.silverenchant.enchant.EnchantTargets;
 import com.silverenchant.gui.EnchantBrowserGui;
 import com.silverenchant.gui.EquipmentGui;
+import com.silverenchant.state.StateStore;
 import com.silverenchant.text.Layout;
 import com.silverenchant.util.ItemUtils;
 import com.silverenchant.util.RomanNumerals;
@@ -34,7 +35,7 @@ import java.util.Locale;
 public final class SilverCommand implements TabExecutor {
 
     private static final List<String> SUBCOMMANDS = List.of(
-            "help", "list", "info", "apply", "remove", "give", "book", "equipment", "reload", "validate", "diag");
+            "help", "list", "info", "apply", "remove", "give", "book", "equipment", "reload", "validate", "diag", "state");
 
     /** 聊天栏里最多展示多少条配置问题，其余的写到控制台。 */
     private static final int MAX_ISSUES_IN_CHAT = 5;
@@ -75,6 +76,7 @@ public final class SilverCommand implements TabExecutor {
             case "reload" -> reload(sender);
             case "validate" -> validate(sender);
             case "diag" -> diag(sender, args);
+            case "state" -> state(sender, args);
             default -> plugin.messages().send(sender, "usage", "usage", "/se help");
         }
         return true;
@@ -426,6 +428,52 @@ public final class SilverCommand implements TabExecutor {
     }
 
     // ------------------------------------------------------------------
+    // 状态与冷却
+    // ------------------------------------------------------------------
+
+    private void state(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("silverenchant.admin")) {
+            plugin.messages().send(sender, "no-permission");
+            return;
+        }
+        String action = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "show";
+        switch (action) {
+            case "clear" -> {
+                if (args.length < 3) {
+                    plugin.messages().send(sender, "usage", "usage", "/se state clear <玩家>");
+                    return;
+                }
+                Player target = Bukkit.getPlayerExact(args[2]);
+                if (target == null) {
+                    plugin.messages().send(sender, "unknown-player", "player", args[2]);
+                    return;
+                }
+                int count = plugin.states().clearPlayer(target.getUniqueId())
+                        + plugin.states().clearTarget(target.getUniqueId());
+                plugin.messages().send(sender, "state-cleared",
+                        "player", target.getName(), "count", count);
+            }
+            case "clearall" -> {
+                int count = plugin.states().clearAll();
+                plugin.messages().send(sender, "state-cleared-all", "count", count);
+            }
+            default -> {
+                StateStore.Snapshot snapshot = plugin.states().snapshot();
+                plugin.messages().sendRaw(sender, "state-header");
+                if (!plugin.config().stateEnabled()) {
+                    plugin.messages().sendRaw(sender, "state-disabled");
+                }
+                plugin.messages().sendRaw(sender, "state-summary",
+                        "entries", snapshot.entries(),
+                        "cooldowns", snapshot.cooldowns(),
+                        "capacity", snapshot.capacity(),
+                        "rejected", snapshot.rejected());
+                plugin.messages().sendRaw(sender, "state-hint");
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
     // 诊断
     // ------------------------------------------------------------------
 
@@ -480,6 +528,12 @@ public final class SilverCommand implements TabExecutor {
                 "budget", snapshot.budgetExhausted(),
                 "tasks", snapshot.pendingTasks(),
                 "conditions", snapshot.conditionFailures());
+
+        StateStore.Snapshot states = plugin.states().snapshot();
+        plugin.messages().sendRaw(sender, "diag-state",
+                "entries", states.entries(),
+                "cooldowns", states.cooldowns(),
+                "rejected", states.rejected());
 
         section(sender, "效果耗时", snapshot.effects());
         section(sender, "附魔触发", snapshot.enchants());
@@ -581,6 +635,15 @@ public final class SilverCommand implements TabExecutor {
                     }
                     return result;
                 }
+                case "state" -> {
+                    List<String> result = new ArrayList<>();
+                    for (String option : List.of("clear", "clearall")) {
+                        if (option.startsWith(args[1].toLowerCase(Locale.ROOT))) {
+                            result.add(option);
+                        }
+                    }
+                    return result;
+                }
                 case "diag" -> {
                     List<String> result = new ArrayList<>();
                     for (String option : List.of("on", "off", "reset", "seed")) {
@@ -602,6 +665,13 @@ public final class SilverCommand implements TabExecutor {
             }
         }
 
+        if (args.length == 3 && args[0].equalsIgnoreCase("state")
+                && args[1].equalsIgnoreCase("clear")) {
+            return Bukkit.getOnlinePlayers().stream()
+                    .map(Player::getName)
+                    .filter(player -> player.toLowerCase(Locale.ROOT).startsWith(args[2].toLowerCase(Locale.ROOT)))
+                    .toList();
+        }
         if (args.length == 3 && args[0].equalsIgnoreCase("give")) {
             return ids(args[2]);
         }
@@ -614,7 +684,7 @@ public final class SilverCommand implements TabExecutor {
 
     private boolean allowed(CommandSender sender, String sub) {
         return switch (sub) {
-            case "apply", "remove", "give", "reload", "validate", "diag" -> sender.hasPermission("silverenchant.admin");
+            case "apply", "remove", "give", "reload", "validate", "diag", "state" -> sender.hasPermission("silverenchant.admin");
             default -> sender.hasPermission("silverenchant.use");
         };
     }

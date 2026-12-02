@@ -19,6 +19,8 @@ import com.silverenchant.gui.GuiListener;
 import com.silverenchant.listener.DisplayListener;
 import com.silverenchant.listener.DragDropListener;
 import com.silverenchant.listener.TriggerListener;
+import com.silverenchant.state.StateListener;
+import com.silverenchant.state.StateService;
 import com.silverenchant.validation.Issue;
 import com.silverenchant.validation.ValidationReport;
 import org.bukkit.NamespacedKey;
@@ -62,6 +64,7 @@ public final class SilverEnchantments extends JavaPlugin {
     private EnchantManager enchants;
     private EnchantService service;
     private DisplayListener displayListener;
+    private StateService states;
     private NamespacedKey customTradesKey;
 
     @Override
@@ -72,6 +75,7 @@ public final class SilverEnchantments extends JavaPlugin {
         config = new PluginConfig(this);
         applyDiagnostics();
         messages = new Messages(this);
+        states = new StateService(this);
 
         EffectRegistry.init();
         ConditionRegistry.init();
@@ -97,6 +101,7 @@ public final class SilverEnchantments extends JavaPlugin {
 
         registerListeners();
         registerCommands();
+        states.start();
 
         SilverEnchantsAPI.init(this);
 
@@ -108,6 +113,9 @@ public final class SilverEnchantments extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (states != null) {
+            states.stop();
+        }
         instance = null;
     }
 
@@ -135,6 +143,7 @@ public final class SilverEnchantments extends JavaPlugin {
         config.load();
         applyDiagnostics();
         messages.load();
+        states.reload();
         enchants.log(report);
         if (displayListener != null) {
             displayListener.refreshAll();
@@ -172,6 +181,7 @@ public final class SilverEnchantments extends JavaPlugin {
 
     private void registerListeners() {
         registerListener(new TriggerListener());
+        registerListener(new StateListener(states));
         registerListener(new TableListener(this));
         registerListener(new VillagerListener(this));
         registerListener(new LootListener(this));
@@ -217,6 +227,10 @@ public final class SilverEnchantments extends JavaPlugin {
 
     public EnchantService service() {
         return service;
+    }
+
+    public StateService states() {
+        return states;
     }
 
     public NamespacedKey customTradesKey() {

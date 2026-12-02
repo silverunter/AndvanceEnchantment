@@ -22,6 +22,20 @@ chain:
   # 关闭后只有玩家真实出手的事件才会触发附魔
   allow-derived-triggers: true
 
+# 通用战斗状态与冷却
+# 状态只存在内存里：退出、死亡、换世界、重载、重启都会清理，不写入物品、不写盘。
+# 冷却与状态共用同一套作用域（player / item / target / pair）
+state:
+  # 总开关。关闭后 state_add / state_set / state_clear 不生效，效果上的 cooldown 也被忽略
+  enabled: true
+  # 状态与冷却各自最多保留多少条，满了拒绝新键（不做随机淘汰，保证行为可预测）
+  max-entries: 4096
+  # 过期条目清扫间隔（tick，20 tick = 1 秒）
+  sweep-interval: 100
+  # target / pair 作用域没写 duration 时的默认持续时间（秒）
+  # 防止目标实体被移除后再也没有事件，留下永久条目
+  default-duration: 8
+
 # 诊断统计：排查性能与异常用，默认关闭（关闭时埋点只做一次 volatile 读）
 diagnostics:
   # 开启后统计：事件数、各触发器派发次数、各附魔触发次数与耗时、各效果耗时与异常、

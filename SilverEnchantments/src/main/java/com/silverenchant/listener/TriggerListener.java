@@ -30,6 +30,7 @@ import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -49,6 +50,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class TriggerListener implements Listener {
 
     private static final Set<String> WARNED_EFFECTS = ConcurrentHashMap.newKeySet();
+    private static final Set<String> WARNED_COOLDOWNS = ConcurrentHashMap.newKeySet();
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent event) {
@@ -215,20 +217,44 @@ public final class TriggerListener implements Listener {
     }
 
     /**
+     * 把 {@code cooldown}（秒）换算成 tick。
+     *
+     * <p>表达式按当前等级求值；求值失败按「没有冷却」处理并只警告一次，
+     * 避免一条坏配置把已经写好的效果永久拦下。</p>
+     */
+    private long cooldownTicks(EffectContext context, EffectConfig effect, String key) {
+        try {
+            double seconds = context.evaluate(effect.cooldown());
+            if (!Double.isFinite(seconds) || seconds <= 0) {
+                return 0;
+            }
+            return context.plugin().states().ticks(seconds);
+        } catch (RuntimeException exception) {
+            if (WARNED_COOLDOWNS.add(context.enchant().id() + "/" + key)) {
+                context.warn("冷却表达式 '" + effect.cooldown() + "' 无法求值: "
+                        + exception.getMessage() + "，本次按无冷却处理");
+            }
+            return 0;
+        }
+    }
+
+    /**
      * 执行某个附魔在当前触发器上的全部效果。
      *
      * @return {@code false} 表示整条链的预算已耗尽，调用方应停止继续派发
      */
     private boolean execute(SilverEnchantments plugin, EffectContext context, EnchantDefinition definition,
                             Trigger trigger, ExecutionChain node, boolean debug) {
-        for (EffectConfig effect : definition.effects()) {
+        List<EffectConfig> effects = definition.effects();
+        for (int index = 0; index < effects.size(); index++) {
+            EffectConfig effect = effects.get(index);
             if (!effect.runsOn(trigger)) {
                 continue;
             }
+            // 条件先过、冷却后扣：条件失败（例如 chance 没中）不该白吃一次冷却
             if (!ConditionRegistry.testAll(effect.conditions(), context)) {
                 continue;
             }
-
             EnchantEffect implementation = EffectRegistry.get(effect.id());
             if (implementation == null) {
                 if (WARNED_EFFECTS.add(effect.id())) {
@@ -242,6 +268,20 @@ public final class TriggerListener implements Listener {
                 plugin.getLogger().warning("触发链预算耗尽，跳过剩余效果（附魔 " + definition.id()
                         + "，链 " + node.fingerprint() + "）；请检查是否存在异常联动");
                 return false;
+            }
+
+            // 冷却放在条件与预算之后扣：条件没过、预算已耗尽都不该白吃一次冷却
+            if (effect.hasCooldown()) {
+                String key = "cd:" + index + ":" + effect.id();
+                long ticks = cooldownTicks(context, effect, key);
+                if (ticks > 0 && !context.cooldown(effect.cooldownScope(), key, ticks)) {
+                    if (debug) {
+                        plugin.getLogger().info("[chain " + node.fingerprint() + "] 效果 "
+                                + effect.id() + " 冷却中（剩余 " + context.cooldownRemaining(
+                                effect.cooldownScope(), key) + " tick），跳过");
+                    }
+                    continue;
+                }
             }
 
             long since = Diagnostics.start();

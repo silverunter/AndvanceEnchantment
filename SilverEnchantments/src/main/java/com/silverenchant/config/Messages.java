@@ -68,9 +68,16 @@ public final class Messages {
         DEFAULTS.put("diag-row-count", "<dark_gray>│ <white>{id} <dark_gray>» <gray>{calls} 次");
         DEFAULTS.put("diag-empty", "<dark_gray>│ <gray>暂无数据（诊断关闭时不会采集，用 <white>/se diag on</white> 开启）");
         DEFAULTS.put("diag-hint", "<dark_gray>▏ <gray>/se diag on|off <dark_gray>· <gray>/se diag reset 清零 <dark_gray>· <gray>/se diag seed <n> 固定随机");
+        DEFAULTS.put("diag-state", "<dark_gray>▏ <gray>状态 <white>{entries}</white> 条 · <gray>冷却 <white>{cooldowns}</white> 条 · <gray>超限拒绝 <white>{rejected}");
         DEFAULTS.put("diag-toggled", "<green>诊断已{state}。");
         DEFAULTS.put("diag-reset", "<green>诊断统计已清零。");
         DEFAULTS.put("diag-seed", "<green>随机种子已设为 <white>{seed}</white>（0 为系统随机）。");
+        DEFAULTS.put("state-header", "<dark_gray>━━━━━━━━ <gradient:#a78bfa:#60a5fa>战斗状态</gradient> <dark_gray>━━━━━━━━");
+        DEFAULTS.put("state-summary", "<dark_gray>▏ <gray>状态 <white>{entries}</white> 条 <dark_gray>· <gray>冷却 <white>{cooldowns}</white> 条 <dark_gray>· <gray>上限 <white>{capacity}</white> <dark_gray>· <gray>超限拒绝 <white>{rejected}");
+        DEFAULTS.put("state-disabled", "<yellow>通用状态与冷却当前已关闭（config.yml → state.enabled）。");
+        DEFAULTS.put("state-cleared", "<green>已清除玩家 <white>{player}</white> 的 <white>{count}</white> 条状态与冷却。");
+        DEFAULTS.put("state-cleared-all", "<green>已清除全部 <white>{count}</white> 条状态与冷却。");
+        DEFAULTS.put("state-hint", "<dark_gray>▏ <gray>/se state clear <玩家> 清除单个玩家 <dark_gray>· <gray>/se state clearall 清空全部");
     }
 
     private final JavaPlugin plugin;

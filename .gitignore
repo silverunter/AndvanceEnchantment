@@ -14,6 +14,7 @@ target/
 !.test/UiTest.java
 !.test/DiagTest.java
 !.test/ExprTest.java
+!.test/StateTest.java
 !.test/BenchExpr.java
 !.test/run-tests.sh
 !.test/bench.sh

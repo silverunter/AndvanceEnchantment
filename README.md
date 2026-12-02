@@ -33,7 +33,7 @@ effects:
 ```bash
 cd SilverEnchantments
 mvn clean package
-# 产物：target/SilverEnchantments-2.0.5.jar
+# 产物：target/SilverEnchantments-2.1.0.jar
 ```
 
 把 jar 丢进 `plugins/` 重启即可。首次启动会生成 `config.yml`、`messages.yml`、`rarities.yml` 与 `enchants/` 下的 9 个示例附魔。
@@ -46,11 +46,12 @@ mvn clean package
 
 ```bash
 .test/run-tests.sh
-# R1 配置校验：passed 55
+# R1 配置校验：passed 71
 # R2 执行链：  passed 59
 # UI 文案：    passed 24
 # R11 诊断：   passed 59
 # R3 表达式：  passed 81
+# R4 状态/冷却：passed 88
 # 全绿时退出码为 0
 ```
 
@@ -61,6 +62,8 @@ mvn clean package
   可控随机源（固定种子序列一致、区间边界、种子切换），并打印关闭 / 开启两种状态的埋点开销。
 - `.test/ExprTest.java`：表达式语义（优先级、结合性、全部函数、占位符嵌套与覆盖、非有限数约定、格式化）
   与变量表缓存行为（同等级复用、越界回退、坏占位符按 0、random 惰性取样）。
+- `.test/StateTest.java`：状态与冷却（累积/上限/负增量、过期与过期后重算、四种作用域隔离、切换目标、
+  冷却抢占与超限放行、退出/死亡/换世界清理、容量拒绝、重载保留、并发累加与并发抢冷却），并打印读写开销。
 
 性能基线单独跑，不参与断言：
 
@@ -80,6 +83,7 @@ src/main/java/com/silverenchant/
 ├── validation/               问题清单（Issue/ValidationReport）与效果/条件参数签名表
 ├── expression/               表达式编译、求值与缓存
 ├── effect/                   触发器上下文、效果参数解析、效果注册表、执行链（chain/）
+├── state/                    通用状态与冷却（StateStore 纯内存，StateService 接 Bukkit）
 ├── condition/                条件注册表
 ├── listener/                 事件入口（触发分发、拖放、Lore 刷新）
 ├── acquisition/              附魔台 / 村民 / 战利品 / 铁砧
@@ -105,7 +109,7 @@ src/main/java/com/silverenchant/
 | `targets` | 可附着的物品，支持材料名、Tag、`SWORD`/`WEAPON`/`ARMOR`/`TOOL`/`RANGED`/`ALL` |
 | `placeholder` | 自定义变量，值本身可以引用其他变量 |
 | `acquisition` | 四条获取途径的开关、权重、等级区间与价格 |
-| `effects` | 效果列表，每个效果可带 `triggers` 与 `conditions` |
+| `effects` | 效果列表，每个效果可带 `triggers`、`conditions`、`cooldown` 与 `cooldown-scope` |
 | `conflicts` | 与其他附魔 ID 互斥 |
 
 ### 表达式与占位符
@@ -133,13 +137,14 @@ src/main/java/com/silverenchant/
 
 `melee_attack` · `projectile_hit` · `take_damage` · `kill_entity` · `block_break` · `item_damage`
 
-### 效果（16 种）
+### 效果（19 种）
 
 `damage_multiplier` `damage_add` `damage_reduction` `absorb` `potion_effect` `ignite` `lightning` `explosion` `life_steal` `heal` `xp` `drop_multiplier` `knockback` `durability` `sound` `particle`
+`state_add` `state_set` `state_clear`（R4，见「状态与冷却」）
 
-### 条件（14 种）
+### 条件（15 种）
 
-`chance` `permission` `world` `time` `weather` `sneaking` `sprinting` `health` `food` `target-type` `has-potion-effect` `on-fire` `y-level` `block-type`
+`chance` `permission` `world` `time` `weather` `sneaking` `sprinting` `health` `food` `target-type` `has-potion-effect` `on-fire` `y-level` `block-type` `state`（R4）
 
 所有条件都支持 `invert: true` 取反。
 
@@ -168,6 +173,7 @@ src/main/java/com/silverenchant/
 | `/se reload` | `silverenchant.admin` | 热重载配置，校验不通过时保留旧配置 |
 | `/se validate` | `silverenchant.admin` | 只校验不生效（干跑） |
 | `/se diag [on\|off\|reset\|seed <n>]` | `silverenchant.admin` | 查看诊断统计 / 开关采集 / 清零 / 固定随机种子 |
+| `/se state [clear <玩家>\|clearall]` | `silverenchant.admin` | 查看状态条目数 / 清除某个玩家 / 清空全部 |
 | `/enchanthelp` | `silverenchant.use` | 帮助 |
 
 ## 配置校验与热重载
@@ -210,7 +216,7 @@ src/main/java/com/silverenchant/
 
 - 效果的语义级范围校验（例如 `percent` 应在 0–1 之间）由各效果自身 `Math.max/min` 夹取，加载期不强制；
 - `targets` 里的类别（`SWORD`、`HELMET` 等）依赖服务端注册表，只能在真实服务端解析；
-- 延迟任务与战斗状态目前不存在（R4/R7 才引入）。届时的约定是：`EnchantManager.commit` 是唯一的重载入口，
+- 延迟任务目前不存在（R7 才引入）。届时的约定是：`EnchantManager.commit` 是唯一的重载入口，
   需要先取消旧任务再替换快照，不允许绕过它修改运行数据；延迟任务用 `ChainContext.run` 继承链路。
 
 ## 触发链与递归保护
@@ -246,6 +252,132 @@ chain:
 否则新 tick 的事件会被当作新的原始触发，绕过深度与预算。
 复活旧链前应先调用 `ExecutionChain.expired(ttlMillis)` 判断是否已经过期，避免把早已结束的战斗算进同一条链。
 
+## 状态与冷却（R4）
+
+v2.0.x 的效果只能即时生效：没法表达「连击到第 3 下才爆」「每 5 秒最多触发一次」「充能 4 层再放」。
+R4 引入一份通用状态表 + 冷却表，两者共用同一套作用域。
+
+### 作用域
+
+| 作用域 | 键里包含 | 什么时候重置 | 典型用途 |
+|---|---|---|---|
+| `player` | 玩家 | 死亡 / 退出 / 换世界 | 全局充能、整体冷却 |
+| `item` | 物品身份 | 物品被清除、重载时附魔被删 | 武器充能、物品标记 |
+| `target` | 目标实体 | 目标死亡 / 退出 / 换世界 | 对某个目标的累计 |
+| `pair` | 玩家 + 目标 | 玩家死亡/退出/换世界，或目标死亡 | 对每个目标的连击、处决窗口 |
+
+`pair` 是战斗里最常用的：换目标自动从 0 开始，打完一个目标不会把层数带到下一个目标身上。
+
+### 配置示例
+
+```yaml
+# 连击：每次命中叠一层（上限 2 + 等级），4 秒没打就过期
+effects:
+  - id: state_add
+    triggers: [melee_attack]
+    key: combo
+    scope: pair
+    amount: 1
+    max: "2 + %level%"
+    duration: 4
+
+  # 第 3 层起追加伤害，每 0.5 秒最多触发一次（按目标隔离冷却）
+  - id: damage_add
+    triggers: [melee_attack]
+    amount: "2 * %level%"
+    cooldown: 0.5
+    cooldown-scope: pair
+    conditions:
+      - id: state
+        key: combo
+        scope: pair
+        min: 3
+```
+
+| 写法 | 含义 |
+|---|---|
+| `state_add` | 累加，`amount` 可为负（扣到 0 即删除），`max > 0` 时是上限 |
+| `state_set` | 直接赋值，`value: 0` 等价于清除 |
+| `state_clear` | 删除一条状态 |
+| `conditions: [{id: state, ...}]` | 值落在 `[min, max]` 内（含端点）；只写 `key` 时要求至少 1 层 |
+| `cooldown` | 任意效果都可写，单位秒，支持表达式；`0` / 不写表示没有冷却 |
+| `cooldown-scope` | 冷却的隔离范围，默认 `player`；`pair` 表示每个目标各自计时 |
+
+### 语义细节
+
+- **条件先过、冷却后扣**：`chance` 没中不会白吃一次冷却。
+- **冷却的键包含效果在 `effects` 列表里的序号**（`damage_add` 写两次也能各算各的）。
+  代价是：重载时如果在列表中间插入/删除效果，已有冷却会错位一次，最多导致一次多余的等待或提前触发。
+- **0 秒 = 无冷却**，连条目都不会建；冷却按 tick 计（20 tick/秒），低 TPS 时实际秒数会变长，与原版冷却一致。
+- **`target` / `pair` 不写 `duration` 时补 `state.default-duration`**：目标实体被移除时不会再有事件，
+  没有默认时长就会留下永久条目。
+- `state.enabled: false` 时：`state_add` / `state_set` / `state_clear` 不生效、`state` 条件恒不满足、
+  `cooldown` 被忽略，下一次 reload 还会清空现有条目 —— 关闭是彻底关闭，不是半开。
+
+### 物品身份
+
+`scope: item` 需要区分「同一把剑的两件副本」，所以身份存在物品的 PDC 键 `se_uid` 里（随机 UUID）：
+
+- 只在真正用到 `item` 作用域时才写，普通附魔物品永远不会有这个键；
+- 复制物品（创造模式、复制插件）会把 UUID 一起复制走，因此**复制品与原物品共享冷却**，
+  这正是「物品复制不能无意绕过冷却」想要的；反过来，重新锻造/重新获取的物品是新身份，冷却独立；
+- 代价：写过 `se_uid` 的物品不再与「其他方面完全相同」的物品堆叠。装备本身不可堆叠，影响可以忽略；
+- 物品被销毁时状态不会立刻消失，靠过期时间与容量上限兜底（选中 `item` 作用域时建议写 `duration`）。
+
+### 生命周期
+
+| 时机 | 处理 |
+|---|---|
+| 玩家死亡 / 退出 / 换世界 | 清掉该玩家的 `player` + `pair`，并清掉别人针对他的 `target` / `pair` |
+| 实体死亡 | 清掉以它为目标的 `target` / `pair` |
+| `/se reload` | 保留仍然存在的附魔的状态与冷却（防止靠重载刷冷却），删除已被移除附魔的条目，重新读取容量 |
+| 插件关闭 / 服务器重启 | 全部清空（只在内存里） |
+| 到期 | 读的时候直接视为不存在，另有周期清扫兜住「再也不会被读到」的条目 |
+
+### 配置
+
+```yaml
+state:
+  enabled: true        # 总开关
+  max-entries: 4096    # 状态与冷却各自的上限
+  sweep-interval: 100  # 清扫间隔（tick）
+  default-duration: 8  # target / pair 的默认持续时间（秒）
+```
+
+### 容量与溢出
+
+不做随机淘汰（同一份配置的行为必须可预测）：
+
+- 状态表满：拒绝新键，已有键继续累加，计入 `rejected`；
+- 冷却表满：**放行本次**并计入 `rejected` —— 宁可偶尔少一次冷却，也不因为容量问题把玩法悄悄锁死；
+- `/se diag` 与 `/se state` 都能看到条目数、上限与 `rejected`，出现非零值说明有键空间泄漏。
+
+### 不持久化的取舍
+
+状态只存在内存，不写物品、不写盘。理由：写进 PDC 会让战斗状态跟着物品走（交易、跨服、复制都会带走），
+还会让存档膨胀；而 R4 的状态语义本来就是「这一场战斗」。代价很直接：**重启后冷却清零**。
+唯一写进物品的是身份标签 `se_uid`，它是身份而不是状态。
+
+### 开销（离线单线程实测）
+
+| 操作 | ns/次 |
+|---|---|
+| `add()` 命中（含键构造、比较与计数） | 32.7 |
+| `value()` 命中 | 6.3 |
+| `value()` 未命中 | 12.5 |
+| `tryCooldown()` + `remaining()` | 36.9 |
+
+一次命中额外做「2 个状态效果 + 1 次冷却」大约是 0.1 微秒，相对「一次命中」的 150 ns 仍是同一量级；
+真实服务端还要叠加 Bukkit 事件派发与 `ItemMeta` 读取，这部分没有计入。
+
+### 尚未验证
+
+- 真人客户端下的手感：叠层速度、过期时间、冷却长度是否合适，需要游戏内调；
+- 真实服务端 TPS 下的冷却表现（离线只有理想化的 tick 序列）；
+- `scope: item` 的 PDC 写入在护甲、副手、耐久损坏物品上的持久性，需要真实服务端确认
+  （离线测试只覆盖 `StateStore`，`StateService.itemId` 依赖 Bukkit）；
+- 多线程争用：离线测试用 4 线程累加 + 8 线程抢冷却验证正确性，但没有量吞吐。
+
 ## 诊断与可复现随机
 
 `config.yml` 的 `diagnostics` 段控制统计，默认关闭：
@@ -271,6 +403,7 @@ diagnostics:
 | 效果 | `execute` 每个效果 | 单次 `execute` 耗时，抛异常计入"异常" |
 | 条件拦下 | `ConditionRegistry.testAll` | 不成立 / 未知 / 求值异常，都算拦下 |
 | 成环拦截 / 预算耗尽 | `TriggerListener` | R2 执行链的两个兜底计数 |
+| 状态 / 冷却 | `StateStore.snapshot()` | 当前条目数、超限拒绝次数；与 `enabled` 无关，始终可读 |
 | 在途任务 | `Diagnostics.taskScheduled/Finished` | 供 R7 延迟执行接入，目前恒为 0 |
 
 **实测开销**（离线，JDK 25.0.3 / Windows 11 / 20 核，非服务端 TPS）：

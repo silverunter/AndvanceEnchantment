@@ -42,6 +42,7 @@ help:
   - "<dark_gray>▏ <white>/se give <玩家> <id> [等级] [数量] <dark_gray>» <gray>发放附魔书"
   - "<dark_gray>▏ <white>/se reload <dark_gray>» <gray>重载配置（校验失败会保留旧配置）"
   - "<dark_gray>▏ <white>/se validate <dark_gray>» <gray>只校验配置，不生效"
+  - "<dark_gray>▏ <white>/se state <dark_gray>» <gray>查看 / 清理运行中的战斗状态"
 help-footer: "<dark_gray>━━━━━━━━ <gray>共 <white>{count}</white> 个附魔 <dark_gray>━━━━━━━━"
 
 # ---------- 附魔列表 ----------
@@ -71,3 +72,12 @@ diag-hint: "<dark_gray>▏ <gray>/se diag on|off <dark_gray>· <gray>/se diag re
 diag-toggled: "<green>诊断已{state}。"
 diag-reset: "<green>诊断统计已清零。"
 diag-seed: "<green>随机种子已设为 <white>{seed}</white>（0 为系统随机）。"
+diag-state: "<dark_gray>▏ <gray>状态 <white>{entries}</white> 条 · <gray>冷却 <white>{cooldowns}</white> 条 · <gray>超限拒绝 <white>{rejected}"
+
+# ---------- 通用状态与冷却 ----------
+state-header: "<dark_gray>━━━━━━━━ <gradient:#a78bfa:#60a5fa>战斗状态</gradient> <dark_gray>━━━━━━━━"
+state-summary: "<dark_gray>▏ <gray>状态 <white>{entries}</white> 条 <dark_gray>· <gray>冷却 <white>{cooldowns}</white> 条 <dark_gray>· <gray>上限 <white>{capacity}</white> <dark_gray>· <gray>超限拒绝 <white>{rejected}"
+state-disabled: "<yellow>通用状态与冷却当前已关闭（config.yml → state.enabled）。"
+state-cleared: "<green>已清除玩家 <white>{player}</white> 的 <white>{count}</white> 条状态与冷却。"
+state-cleared-all: "<green>已清除全部 <white>{count}</white> 条状态与冷却。"
+state-hint: "<dark_gray>▏ <gray>/se state clear <玩家> 清除单个玩家 <dark_gray>· <gray>/se state clearall 清空全部"

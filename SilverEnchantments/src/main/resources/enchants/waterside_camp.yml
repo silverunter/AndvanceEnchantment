@@ -1,0 +1,35 @@
+id: waterside_camp
+display-name: '<aqua>渔火暖营</aqua>'
+description:
+  - '<gray>钓到普通鱼时，让视线内四格最近的两名同队玩家获得短暂生命恢复，冷却 24 秒。'
+max-level: 3
+rarity: common
+targets: [FISHING_ROD]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [fish_catch]
+    effect: regeneration
+    target: radius
+    radius: 4
+    limit: 2
+    types: [PLAYER]
+    faction: ally
+    line-of-sight: true
+    include-self: false
+    sort: nearest
+    duration: "40 + 20 * %level%"
+    amplifier: 0
+    cooldown: 24
+    cooldown-scope: player
+    conditions:
+      - id: fish-material
+        materials: [COD, SALMON, TROPICAL_FISH, PUFFERFISH]

@@ -1,0 +1,28 @@
+id: storm_scout
+display-name: '<green>雨幕巡航</green>'
+description:
+  - '<gray>下雨（非雷暴）时展开鞘翅进入滑翔，获得短暂夜视，冷却 30 秒。'
+max-level: 3
+rarity: common
+targets: [ELYTRA]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [glide_start]
+    effect: night_vision
+    target: self
+    duration: "240 + 80 * %level%"
+    amplifier: 0
+    cooldown: 30
+    cooldown-scope: player
+    conditions:
+      - id: weather
+        type: rain

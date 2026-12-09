@@ -15,8 +15,8 @@ public final class HealEffect implements EnchantEffect {
 
     @Override
     public void execute(EffectContext context, Args args) {
-        double amount = args.number("amount", 2);
-        if (amount <= 0) {
+        double amount = args.numberOrLocal("amount", 2);
+        if (!Double.isFinite(amount) || amount <= 0) {
             return;
         }
         // 默认还是治疗自己；写 target: nearest / radius 就变成群体治疗

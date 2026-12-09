@@ -1,0 +1,26 @@
+id: venom_sieve
+display-name: '<aqua>滤毒织层</aqua>'
+description:
+  - '<gray>第一次受到中毒伤害时清除自身中毒效果，冷却 40 秒，不抵消本次伤害。'
+max-level: 1
+rarity: common
+targets: [LEATHER_LEGGINGS, CHAINMAIL_LEGGINGS, GOLDEN_LEGGINGS, IRON_LEGGINGS, DIAMOND_LEGGINGS, NETHERITE_LEGGINGS]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: cleanse_self
+    triggers: [poison_damage]
+    effect: poison
+    cooldown: 40
+    cooldown-scope: player
+    conditions:
+      - id: has-potion-effect
+        effect: poison
+        target: self

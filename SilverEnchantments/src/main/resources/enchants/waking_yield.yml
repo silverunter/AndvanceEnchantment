@@ -1,0 +1,32 @@
+id: waking_yield
+display-name: '<green>晨耕盈穗</green>'
+description:
+  - '<gray>早晨站立收割成熟作物，多掉落一份农产，冷却 8 秒。'
+max-level: 1
+rarity: common
+targets: [WOODEN_HOE, STONE_HOE, GOLDEN_HOE, IRON_HOE, DIAMOND_HOE, NETHERITE_HOE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: harvest_bonus
+    triggers: [block_harvest]
+    amount: 1
+    materials: [WHEAT, CARROT, POTATO, BEETROOT]
+    cooldown: 8
+    cooldown-scope: player
+    conditions:
+      - id: block-type
+        blocks: [WHEAT, CARROTS, POTATOES, BEETROOTS]
+      - id: mature-crop
+      - id: time
+        min: 0
+        max: 6000
+      - id: sneaking
+        value: false

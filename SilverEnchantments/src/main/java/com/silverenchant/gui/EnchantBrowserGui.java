@@ -3,7 +3,7 @@ package com.silverenchant.gui;
 import com.silverenchant.text.Layout;
 import com.silverenchant.SilverEnchantments;
 import com.silverenchant.enchant.EnchantDefinition;
-import com.silverenchant.enchant.EnchantManager;
+import com.silverenchant.enchant.EnchantSearch;
 import com.silverenchant.enchant.EnchantTargets;
 import com.silverenchant.util.RomanNumerals;
 import org.bukkit.Material;
@@ -79,22 +79,21 @@ public final class EnchantBrowserGui extends Gui {
     private final List<EnchantDefinition> all = new ArrayList<>();
     private Category category;
     private int page;
+    private EnchantSearch search;
 
     public EnchantBrowserGui(SilverEnchantments plugin, Player player) {
         this(plugin, player, Category.ALL, 1);
     }
 
     public EnchantBrowserGui(SilverEnchantments plugin, Player player, Category category, int page) {
+        this(plugin, player, category, page, EnchantSearch.query(""));
+    }
+
+    public EnchantBrowserGui(SilverEnchantments plugin, Player player, Category category, int page, EnchantSearch search) {
         super(plugin, player);
+        this.search = java.util.Objects.requireNonNull(search);
         this.category = category == null ? Category.ALL : category;
         this.page = Math.max(1, page);
-        for (EnchantDefinition definition : plugin.enchants().enabled()) {
-            all.add(definition);
-        }
-        all.sort((first, second) -> {
-            int rarity = Integer.compare(first.rarity().order(), second.rarity().order());
-            return rarity != 0 ? rarity : first.displayNamePlain().compareTo(second.displayNamePlain());
-        });
     }
 
     public Category category() {
@@ -104,6 +103,8 @@ public final class EnchantBrowserGui extends Gui {
     public int page() {
         return page;
     }
+
+    public EnchantSearch search() { return search; }
 
     @Override
     protected String title() {
@@ -117,6 +118,12 @@ public final class EnchantBrowserGui extends Gui {
 
     @Override
     protected void build() {
+        all.clear();
+        all.addAll(plugin.enchants().enabled());
+        all.sort(java.util.Comparator
+                .comparingInt((EnchantDefinition value) -> value.rarity().order())
+                .thenComparing(EnchantDefinition::displayNamePlain)
+                .thenComparing(EnchantDefinition::id));
         background();
         sideBorders(1, 4);
 
@@ -143,7 +150,7 @@ public final class EnchantBrowserGui extends Gui {
                 Layout.line("总数", "<white>" + all.size()),
                 Layout.line("当前筛选", "<white>" + total),
                 "<dark_gray>│",
-                Layout.body("点击下方图标筛选")
+                Layout.body(search.active() ? "当前含关键词筛选" : "点击图标筛选，或用 /se book 关键词")
         ), true), null);
 
         Category[] categories = Category.values();
@@ -177,7 +184,7 @@ public final class EnchantBrowserGui extends Gui {
     private void content(List<EnchantDefinition> filtered) {
         if (filtered.isEmpty()) {
             set(13, item(Material.BARRIER, "<gray>没有匹配的附魔", List.of(
-                    "<dark_gray>▏ <gray>换个分类试试"
+                    search.active() ? "<gray>更换关键词，或点「筛选重置」" : "<gray>换个分类试试"
             )), null);
             return;
         }
@@ -208,6 +215,7 @@ public final class EnchantBrowserGui extends Gui {
                 Layout.hint("回到「全部」")
         )), event -> {
             category = Category.ALL;
+            search = EnchantSearch.query("");
             page = 1;
             refresh();
         });
@@ -248,6 +256,7 @@ public final class EnchantBrowserGui extends Gui {
         lore.add(Layout.line("最高等级", "<white>" + RomanNumerals.toRoman(definition.maxLevel())
                 + " <dark_gray>(" + definition.maxLevel() + ")"));
         lore.add(Layout.line("适用", "<white>" + String.join("、", EnchantTargets.describe(definition.targets()))));
+        appendWorldRestriction(lore, definition.id());
         if (!definition.conflicts().isEmpty()) {
             lore.add(Layout.line("冲突", "<red>" + String.join("、", definition.conflicts())));
         }
@@ -284,6 +293,7 @@ public final class EnchantBrowserGui extends Gui {
     }
 
     private boolean matches(EnchantDefinition definition, Category wanted) {
+        if (!search.matches(definition)) return false;
         if (wanted == Category.ALL) {
             return true;
         }
@@ -303,7 +313,12 @@ public final class EnchantBrowserGui extends Gui {
     }
 
     private void openDetail(EnchantDefinition definition) {
-        new EnchantDetailGui(plugin, player, definition, category, page).open();
+        EnchantDefinition latest = plugin.enchants().get(definition.id());
+        if (latest == null || !latest.enabled()) {
+            refresh();
+            return;
+        }
+        new EnchantDetailGui(plugin, player, latest, category, page, search).open();
     }
 
     private static boolean intersects(Set<Material> first, Set<Material> second) {

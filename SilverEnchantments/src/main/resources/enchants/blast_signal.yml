@@ -1,0 +1,31 @@
+id: blast_signal
+display-name: '<gold>爆震护援</gold>'
+description:
+  - '<gray>受到爆炸伤害时，为六格内最近且可见的一位同队玩家提供短暂抗性，不影响自身伤害。'
+max-level: 3
+rarity: common
+targets: [LEATHER_CHESTPLATE, CHAINMAIL_CHESTPLATE, GOLDEN_CHESTPLATE, IRON_CHESTPLATE, DIAMOND_CHESTPLATE, NETHERITE_CHESTPLATE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [explosion_damage]
+    effect: resistance
+    target: nearest
+    faction: ally
+    types: [PLAYER]
+    radius: 6
+    limit: 1
+    include-self: false
+    line-of-sight: true
+    duration: "20 + 20 * %level%"
+    amplifier: 0
+    cooldown: 30
+    cooldown-scope: player

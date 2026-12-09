@@ -1,0 +1,25 @@
+id: restfit
+display-name: '<green>静息调养</green>'
+description:
+  - '<gray>潜行且由饱食度自然回血时，额外恢复一点生命，冷却 12 秒。'
+max-level: 3
+rarity: common
+targets: [LEATHER_CHESTPLATE, CHAINMAIL_CHESTPLATE, GOLDEN_CHESTPLATE, IRON_CHESTPLATE, DIAMOND_CHESTPLATE, NETHERITE_CHESTPLATE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: natural_heal_bonus
+    triggers: [natural_heal]
+    amount: "0.5 * %level%"
+    cooldown: 12
+    cooldown-scope: player
+    conditions:
+      - id: sneaking
+        value: true

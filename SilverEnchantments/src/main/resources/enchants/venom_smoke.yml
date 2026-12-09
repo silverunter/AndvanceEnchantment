@@ -1,0 +1,30 @@
+id: venom_smoke
+display-name: '<yellow>毒息薄雾</yellow>'
+description:
+  - '<gray>中毒开始掉血时，令附近视线内最多两只指定怪物虚弱；自身仍中毒，冷却 35 秒。'
+max-level: 3
+rarity: common
+targets: [LEATHER_LEGGINGS, CHAINMAIL_LEGGINGS, GOLDEN_LEGGINGS, IRON_LEGGINGS, DIAMOND_LEGGINGS, NETHERITE_LEGGINGS]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [poison_damage]
+    effect: weakness
+    target: radius
+    radius: 3
+    limit: 2
+    types: [ZOMBIE, HUSK, SPIDER, CAVE_SPIDER, SKELETON, STRAY]
+    line-of-sight: true
+    include-self: false
+    duration: "20 + 20 * %level%"
+    amplifier: 0
+    cooldown: 35
+    cooldown-scope: player

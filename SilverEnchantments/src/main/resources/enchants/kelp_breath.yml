@@ -1,0 +1,30 @@
+id: kelp_breath
+display-name: '<green>海藻换气</green>'
+description:
+  - '<gray>潜行割除海藻时获得短暂水下呼吸，冷却 12 秒。'
+max-level: 3
+rarity: common
+targets: [WOODEN_HOE, STONE_HOE, GOLDEN_HOE, IRON_HOE, DIAMOND_HOE, NETHERITE_HOE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [block_break]
+    effect: water_breathing
+    target: self
+    duration: "40 + 40 * %level%"
+    amplifier: 0
+    cooldown: 12
+    cooldown-scope: player
+    conditions:
+      - id: block-type
+        blocks: [KELP, KELP_PLANT, SEAGRASS, TALL_SEAGRASS]
+      - id: sneaking
+        value: true

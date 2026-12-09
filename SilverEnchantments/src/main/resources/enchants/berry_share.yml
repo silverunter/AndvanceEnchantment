@@ -1,0 +1,34 @@
+id: berry_share
+display-name: '<green>荆篱分享</green>'
+description:
+  - '<gray>右键采甜浆果时给四格内最近一名同队玩家恢复少量饥饿，冷却 30 秒。'
+max-level: 3
+rarity: common
+targets: [LEATHER_CHESTPLATE, CHAINMAIL_CHESTPLATE, GOLDEN_CHESTPLATE, IRON_CHESTPLATE, DIAMOND_CHESTPLATE, NETHERITE_CHESTPLATE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [berry_pick]
+    effect: saturation
+    target: nearest
+    faction: ally
+    types: [PLAYER]
+    radius: 4
+    limit: 1
+    include-self: false
+    line-of-sight: true
+    duration: 1
+    amplifier: "%level% - 1"
+    cooldown: 30
+    cooldown-scope: player
+    conditions:
+      - id: block-type
+        blocks: [SWEET_BERRY_BUSH]

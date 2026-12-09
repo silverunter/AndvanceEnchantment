@@ -2,13 +2,16 @@ package com.silverenchant.command;
 
 import com.silverenchant.SilverEnchantments;
 import com.silverenchant.diagnostics.DiagRow;
+import com.silverenchant.effect.Trigger;
 import com.silverenchant.diagnostics.DiagSnapshot;
 import com.silverenchant.diagnostics.Diagnostics;
 import com.silverenchant.diagnostics.RandomSource;
 import com.silverenchant.enchant.EnchantDefinition;
 import com.silverenchant.enchant.EnchantService;
+import com.silverenchant.enchant.EnchantSearch;
 import com.silverenchant.enchant.EnchantStorage;
 import com.silverenchant.enchant.EnchantTargets;
+import com.silverenchant.enchant.RarityRegistry;
 import com.silverenchant.gui.EnchantBrowserGui;
 import com.silverenchant.gui.EquipmentGui;
 import com.silverenchant.state.StateStore;
@@ -35,7 +38,7 @@ import java.util.Locale;
 public final class SilverCommand implements TabExecutor {
 
     private static final List<String> SUBCOMMANDS = List.of(
-            "help", "list", "info", "apply", "remove", "give", "book", "equipment", "reload", "validate", "diag", "state");
+            "help", "list", "info", "apply", "remove", "give", "book", "holo", "holopack", "holoclose", "equipment", "reload", "validate", "export", "simulate", "diag", "state");
 
     /** 聊天栏里最多展示多少条配置问题，其余的写到控制台。 */
     private static final int MAX_ISSUES_IN_CHAT = 5;
@@ -51,7 +54,7 @@ public final class SilverCommand implements TabExecutor {
                              @NotNull String[] args) {
         String name = command.getName().toLowerCase(Locale.ROOT);
         if (name.equals("enchantbook")) {
-            return openBook(sender);
+            return openBook(sender, String.join(" ", args));
         }
         if (name.equals("enchanthelp")) {
             sendHelp(sender);
@@ -71,10 +74,24 @@ public final class SilverCommand implements TabExecutor {
             case "apply" -> apply(sender, args);
             case "remove" -> remove(sender, args);
             case "give" -> give(sender, args);
-            case "book" -> openBook(sender);
+            case "book" -> openBook(sender, String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length)));
+            case "holo", "holopack" -> openBook(sender,
+                    String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length)), sub.equals("holopack") ? 2 : 1);
+            case "holoclose" -> {
+                if (sender instanceof Player player) plugin.hologram().close(player);
+                else plugin.messages().send(sender, "player-only");
+            }
             case "equipment" -> openEquipment(sender);
             case "reload" -> reload(sender);
-            case "validate" -> validate(sender);
+            case "validate" -> {
+                if (args.length == 1) validate(sender);
+                else if (args[1].equalsIgnoreCase("import")) previewImport(sender, args);
+                else if (allowed(sender, "validate")) plugin.messages().send(sender, "usage", "usage",
+                        consoleAdmin(sender) ? "/se validate | /se validate import <file.yml>" : "/se validate");
+                else plugin.messages().send(sender, "no-permission");
+            }
+            case "export" -> exportEnchant(sender, args);
+            case "simulate" -> simulate(sender, args);
             case "diag" -> diag(sender, args);
             case "state" -> state(sender, args);
             default -> plugin.messages().send(sender, "usage", "usage", "/se help");
@@ -87,7 +104,58 @@ public final class SilverCommand implements TabExecutor {
     private void sendHelp(CommandSender sender) {
         plugin.messages().sendList(sender, "help-header");
         plugin.messages().sendList(sender, "help");
+        if (consoleAdmin(sender)) {
+            sender.sendMessage("/se validate import <file.yml> - 仅预检 imports/ 中的配置");
+            sender.sendMessage("/se export <file.yml> - 导出校验过的根目录配置");
+            sender.sendMessage("/se simulate <id> <trigger> [world] - 只读触发预演");
+        }
         plugin.messages().sendRaw(sender, "help-footer", "count", plugin.enchants().size());
+    }
+
+    private void simulate(CommandSender sender, String[] args) {
+        if (!consoleAdmin(sender)) {
+            plugin.messages().send(sender, "no-permission");
+            return;
+        }
+        if (args.length < 3 || args.length > 4) {
+            plugin.messages().send(sender, "usage", "usage", "/se simulate <id> <trigger> [world]");
+            return;
+        }
+        var definition = plugin.enchants().get(args[1]);
+        var trigger = Trigger.parse(args[2]);
+        if (definition == null || trigger == null) {
+            sender.sendMessage(definition == null ? "未知附魔 ID。" : "未知触发器；可用 Tab 补全。");
+            return;
+        }
+        String world = args.length == 4 ? args[3] : null;
+        if (world != null && Bukkit.getWorlds().stream().noneMatch(candidate -> candidate.getName().equals(world))) {
+            sender.sendMessage("找不到名称完全匹配的已加载世界。");
+            return;
+        }
+        sender.sendMessage("只读预演：" + definition.id() + " / " + trigger.id()
+                + (world == null ? "（未检查世界规则）" : " / " + world));
+        if (!definition.enabled()) {
+            sender.sendMessage("附魔未启用。");
+            return;
+        }
+        if (world != null && (!plugin.config().allowsEffects(world) || !plugin.config().allowsEnchant(world, definition.id()))) {
+            sender.sendMessage("该世界禁止此附魔触发。");
+            return;
+        }
+        var matching = definition.effects().stream().filter(effect -> effect.runsOn(trigger)).toList();
+        sender.sendMessage("匹配效果：" + matching.size() + "；附魔级条件组：" + definition.conditions().size());
+        for (int i = 0; i < Math.min(20, matching.size()); i++) {
+            var effect = matching.get(i);
+            sender.sendMessage((i + 1) + ". " + effect.id() + " | 延迟=" + effect.delayTicks()
+                    + " tick | 条件组=" + effect.conditions().size()
+                    + (effect.hasCooldown() ? " | 有冷却" : ""));
+        }
+        if (matching.size() > 20) sender.sendMessage("仅展示前 20 个匹配效果。");
+        if (definition.resonance() != null && definition.resonance().enabled()
+                && definition.resonance().effect().runsOn(trigger)) {
+            sender.sendMessage("另有共鸣候选：需要按实际装备和条件判断。");
+        }
+        sender.sendMessage("仅列候选；不计算实际装备、条件、冷却或随机结果，也不执行效果。");
     }
 
     private void list(CommandSender sender, String[] args) {
@@ -361,7 +429,11 @@ public final class SilverCommand implements TabExecutor {
         }
     }
 
-    private boolean openBook(CommandSender sender) {
+    private boolean openBook(CommandSender sender, String keyword) {
+        return openBook(sender, keyword, 0);
+    }
+
+    private boolean openBook(CommandSender sender, String keyword, int hologramMode) {
         if (!(sender instanceof Player player)) {
             plugin.messages().send(sender, "player-only");
             return true;
@@ -370,7 +442,18 @@ public final class SilverCommand implements TabExecutor {
             plugin.messages().send(player, "no-permission");
             return true;
         }
-        new EnchantBrowserGui(plugin, player).open();
+        EnchantSearch search;
+        try {
+            search = EnchantSearch.query(keyword);
+        } catch (IllegalArgumentException ignored) {
+            sender.sendMessage("搜索词太长或含控制字符；请输入最多 48 字的名称或附魔 ID。");
+            return true;
+        }
+        if (hologramMode != 0) plugin.hologram().open(player, search, hologramMode == 2);
+        else {
+            plugin.hologram().close(player);
+            new EnchantBrowserGui(plugin, player, EnchantBrowserGui.Category.ALL, 1, search).open();
+        }
         return true;
     }
 
@@ -425,6 +508,51 @@ public final class SilverCommand implements TabExecutor {
         if (report.warningCount() > 0) {
             printIssues(sender, report);
         }
+    }
+
+    // ------------------------------------------------------------------
+    private void exportEnchant(CommandSender sender, String[] args) {
+        if (!allowed(sender, "export")) {
+            plugin.messages().send(sender, "no-permission");
+            return;
+        }
+        if (args.length != 2) {
+            plugin.messages().send(sender, "usage", "usage", "/se export <file.yml>");
+            return;
+        }
+        var issues = new ArrayList<com.silverenchant.validation.Issue>();
+        var rarities = RarityRegistry.read(new java.io.File(plugin.getDataFolder(), "rarities.yml"), issues);
+        if (rarities != null && !new ValidationReport(issues).hasErrors()) {
+            issues.addAll(plugin.enchants().exportFile(args[1], rarities.values(), rarities.fallback()).issues());
+        }
+        var report = new ValidationReport(issues);
+        sender.sendMessage(report.hasErrors() || rarities == null
+                ? "附魔导出失败；运行配置没有变更。"
+                : "已导出到 exports/" + args[1] + "；运行配置没有变更。");
+        printIssues(sender, report);
+    }
+
+    private void previewImport(CommandSender sender, String[] args) {
+        if (!consoleAdmin(sender)) {
+            plugin.messages().send(sender, "no-permission");
+            return;
+        }
+        if (args.length != 3 || !"import".equalsIgnoreCase(args[1])) {
+            plugin.messages().send(sender, "usage", "usage", "/se validate import <file.yml>");
+            return;
+        }
+        var issues = new ArrayList<com.silverenchant.validation.Issue>();
+        var rarities = RarityRegistry.read(new java.io.File(plugin.getDataFolder(), "rarities.yml"), issues);
+        if (rarities != null && !new ValidationReport(issues).hasErrors()) {
+            var result = plugin.enchants().previewImport(new java.io.File(plugin.getDataFolder(), "imports"),
+                    args[2], rarities.values(), rarities.fallback());
+            issues.addAll(result.issues());
+        }
+        ValidationReport report = new ValidationReport(issues);
+        sender.sendMessage(report.hasErrors() || rarities == null
+                ? "附魔导入预检失败；没有写入或启用任何配置。"
+                : "附魔导入预检通过；没有写入或启用任何配置。");
+        printIssues(sender, report);
     }
 
     // ------------------------------------------------------------------
@@ -526,7 +654,7 @@ public final class SilverCommand implements TabExecutor {
                 "events", snapshot.events(),
                 "blocked", snapshot.chainBlocked(),
                 "budget", snapshot.budgetExhausted(),
-                "tasks", snapshot.pendingTasks(),
+                "tasks", plugin.pendingEffects().size(),
                 "conditions", snapshot.conditionFailures());
 
         StateStore.Snapshot states = plugin.states().snapshot();
@@ -623,6 +751,24 @@ public final class SilverCommand implements TabExecutor {
             return result;
         }
 
+        if (args.length >= 2 && "simulate".equalsIgnoreCase(args[0])) {
+            if (!consoleAdmin(sender)) return List.of();
+            String prefix = args[args.length - 1];
+            if (args.length == 2) return ids(prefix);
+            if (args.length == 3) return java.util.Arrays.stream(Trigger.values()).map(Trigger::id)
+                    .filter(id -> id.startsWith(prefix.toLowerCase(Locale.ROOT))).sorted().toList();
+            if (args.length == 4) return Bukkit.getWorlds().stream().map(org.bukkit.World::getName)
+                    .filter(world -> world.startsWith(prefix)).sorted().toList();
+            return List.of();
+        }
+        if (args.length >= 2 && "validate".equalsIgnoreCase(args[0])) {
+            if (!consoleAdmin(sender)) return List.of();
+            if (args.length == 2 && "import".startsWith(args[1].toLowerCase(Locale.ROOT))) return List.of("import");
+            if (args.length == 3 && "import".equalsIgnoreCase(args[1])) {
+                return plugin.enchants().importSuggestions(new java.io.File(plugin.getDataFolder(), "imports"), args[2]);
+            }
+            return List.of();
+        }
         if (args.length == 2) {
             switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "info", "apply" -> {
@@ -682,8 +828,13 @@ public final class SilverCommand implements TabExecutor {
         return List.of();
     }
 
+    private boolean consoleAdmin(CommandSender sender) {
+        return sender instanceof org.bukkit.command.ConsoleCommandSender && sender.hasPermission("silverenchant.admin");
+    }
+
     private boolean allowed(CommandSender sender, String sub) {
         return switch (sub) {
+            case "export", "simulate" -> consoleAdmin(sender);
             case "apply", "remove", "give", "reload", "validate", "diag", "state" -> sender.hasPermission("silverenchant.admin");
             default -> sender.hasPermission("silverenchant.use");
         };

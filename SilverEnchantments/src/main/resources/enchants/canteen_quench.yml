@@ -1,0 +1,25 @@
+id: canteen_quench
+display-name: '<yellow>净水熄焰</yellow>'
+description:
+  - '<gray>着火时喝下纯净水瓶可灭火，冷却 30 秒。'
+max-level: 1
+rarity: common
+targets: [LEATHER_HELMET, CHAINMAIL_HELMET, GOLDEN_HELMET, IRON_HELMET, DIAMOND_HELMET, NETHERITE_HELMET, TURTLE_HELMET]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: extinguish_self
+    triggers: [consume]
+    cooldown: 30
+    cooldown-scope: player
+    conditions:
+      - id: water-bottle
+      - id: on-fire
+        target: self

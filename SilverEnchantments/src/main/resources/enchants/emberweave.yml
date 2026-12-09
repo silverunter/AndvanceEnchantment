@@ -1,0 +1,28 @@
+id: emberweave
+display-name: '<aqua>余烬织甲</aqua>'
+description:
+  - '<gray>着火时受伤可获得短暂抗火，冷却 24 秒。'
+max-level: 3
+rarity: common
+targets: [LEATHER_CHESTPLATE, CHAINMAIL_CHESTPLATE, GOLDEN_CHESTPLATE, IRON_CHESTPLATE, DIAMOND_CHESTPLATE, NETHERITE_CHESTPLATE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [take_damage]
+    effect: fire_resistance
+    target: self
+    duration: "40 + 20 * %level%"
+    amplifier: 0
+    cooldown: 24
+    cooldown-scope: player
+    conditions:
+      - id: on-fire
+        target: self

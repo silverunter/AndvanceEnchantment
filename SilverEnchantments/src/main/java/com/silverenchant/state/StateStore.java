@@ -28,6 +28,7 @@ import java.util.function.Predicate;
  * 调用方（{@link StateService}）会补上默认持续时间，避免实体消失后留下永久条目。</p>
  */
 public final class StateStore {
+    static final String WORLD_ENTRY_COOLDOWN_PREFIX = "world-entry:";
 
     /** 一条状态：数值 + 过期 tick（0 = 永不过期）。不可变，写入时整体替换。 */
     private record Entry(double value, long expiresAt) {
@@ -258,6 +259,14 @@ public final class StateStore {
     }
 
     /** 清掉跟某个实体有关的状态（TARGET / PAIR），实体死亡或离线时调用。 */
+    public int clearPlayerForWorldChange(UUID player) {
+        if (player == null) return 0;
+        Predicate<StateKey> belongsToPlayer = key -> (key.scope() == Scope.PLAYER || key.scope() == Scope.PAIR)
+                && player.equals(key.owner());
+        return clearMatching(belongsToPlayer, key -> belongsToPlayer.test(key)
+                && !key.name().startsWith(WORLD_ENTRY_COOLDOWN_PREFIX));
+    }
+
     public int clearTarget(UUID target) {
         if (target == null) {
             return 0;
@@ -291,6 +300,10 @@ public final class StateStore {
             }
         }
         return clearMatching(key -> !keep.contains(key.enchant()));
+    }
+
+    public int clearPartition(UUID partition) {
+        return partition == null ? 0 : clearMatching(key -> partition.equals(key.partition()));
     }
 
     public int clearAll() {
@@ -332,9 +345,13 @@ public final class StateStore {
     }
 
     private int clearMatching(Predicate<StateKey> predicate) {
+        return clearMatching(predicate, predicate);
+    }
+
+    private int clearMatching(Predicate<StateKey> statePredicate, Predicate<StateKey> cooldownPredicate) {
         int before = states.size() + cooldowns.size();
-        states.keySet().removeIf(predicate);
-        cooldowns.keySet().removeIf(predicate);
+        states.keySet().removeIf(statePredicate);
+        cooldowns.keySet().removeIf(cooldownPredicate);
         int after = states.size() + cooldowns.size();
         if (before != after) {
             stateCount.set(states.size());

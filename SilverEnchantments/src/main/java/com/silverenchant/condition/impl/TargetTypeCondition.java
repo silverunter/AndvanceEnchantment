@@ -3,38 +3,35 @@ package com.silverenchant.condition.impl;
 import com.silverenchant.condition.EnchantCondition;
 import com.silverenchant.effect.Args;
 import com.silverenchant.effect.EffectContext;
-import org.bukkit.entity.LivingEntity;
-
-import java.util.List;
-import java.util.Locale;
+import com.silverenchant.targeting.TargetTypes;
+import org.bukkit.Tag;
+import org.bukkit.entity.EntityType;
 
 public final class TargetTypeCondition implements EnchantCondition {
+    @Override public String id() { return "target-type"; }
 
-    @Override
-    public String id() {
-        return "target-type";
-    }
-
-    @Override
-    public boolean test(EffectContext context, Args args) {
-        LivingEntity victim = context.victim();
-        if (victim == null) {
-            return false;
-        }
-        List<String> types = args.list("types");
-        if (types.isEmpty()) {
-            return true;
-        }
-
-        String entityType = victim.getType().name().toLowerCase(Locale.ROOT);
-        String category = victim.getCategory().name().toLowerCase(Locale.ROOT);
-
-        for (String type : types) {
-            String normalized = type.toLowerCase(Locale.ROOT);
-            if (normalized.equals(entityType) || normalized.equals(category)) {
-                return true;
-            }
+    @Override public boolean test(EffectContext context, Args args) {
+        var victim = context.victim();
+        if (victim == null) return false;
+        var types = args.list("types");
+        if (types.isEmpty()) return true;
+        EntityType type = victim.getType();
+        for (String raw : types) {
+            String key = TargetTypes.normalize(raw);
+            if (type.name().equals(key) || matchesGroup(key, type)) return true;
         }
         return false;
+    }
+
+    private static boolean matchesGroup(String group, EntityType type) {
+        return switch (group) {
+            case "UNDEAD" -> Tag.ENTITY_TYPES_SENSITIVE_TO_SMITE.isTagged(type);
+            case "ARTHROPOD" -> Tag.ENTITY_TYPES_ARTHROPOD.isTagged(type);
+            case "ILLAGER" -> Tag.ENTITY_TYPES_ILLAGER.isTagged(type);
+            case "WATER", "AQUATIC" -> Tag.ENTITY_TYPES_AQUATIC.isTagged(type);
+            case "NONE" -> !(matchesGroup("UNDEAD", type) || matchesGroup("ARTHROPOD", type)
+                    || matchesGroup("ILLAGER", type) || matchesGroup("WATER", type));
+            default -> false;
+        };
     }
 }

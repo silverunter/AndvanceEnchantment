@@ -1,0 +1,26 @@
+id: last_chute
+display-name: '<gold>复生伞</gold>'
+description:
+  - '<gray>实际消耗不死图腾复生后，下一刻获得短暂缓降，冷却 60 秒。'
+max-level: 3
+rarity: common
+targets: [LEATHER_BOOTS, CHAINMAIL_BOOTS, GOLDEN_BOOTS, IRON_BOOTS, DIAMOND_BOOTS, NETHERITE_BOOTS]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [totem_revive]
+    delay-ticks: 1
+    effect: slow_falling
+    target: self
+    duration: "20 + 20 * %level%"
+    amplifier: 0
+    cooldown: 60
+    cooldown-scope: player

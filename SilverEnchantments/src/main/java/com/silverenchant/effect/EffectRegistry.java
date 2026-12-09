@@ -50,6 +50,7 @@ public final class EffectRegistry {
         register(new ExplosionEffect());
         register(new LifeStealEffect());
         register(new HealEffect());
+        register(new com.silverenchant.effect.impl.SetLocalEffect());
         register(new XpEffect());
         register(new DropMultiplierEffect());
         register(new KnockbackEffect());
@@ -59,6 +60,21 @@ public final class EffectRegistry {
         register(new StateAddEffect());
         register(new StateSetEffect());
         register(new StateClearEffect());
+        register(new com.silverenchant.effect.impl.RepairItemEffect());
+        register(new com.silverenchant.effect.impl.CleanseSelfEffect());
+        register(new com.silverenchant.effect.impl.RemovePotionEffect());
+        register(new com.silverenchant.effect.impl.RewindDamageEffect());
+        register(new com.silverenchant.effect.impl.HarvestBonusEffect());
+        register(new com.silverenchant.effect.impl.HarvestGatherEffect());
+        register(new com.silverenchant.effect.impl.MendEfficiencyEffect());
+        register(new com.silverenchant.effect.impl.FoodBonusEffect());
+        register(new com.silverenchant.effect.impl.ExtinguishSelfEffect());
+        register(new com.silverenchant.effect.impl.ShotVelocityEffect());
+        register(new com.silverenchant.effect.impl.RecoilStepEffect());
+        register(new com.silverenchant.effect.impl.NaturalHealBonusEffect());
+        register(new com.silverenchant.effect.impl.SprintExhaustionEffect());
+        register(new com.silverenchant.effect.impl.WarmSelfEffect());
+        register(new com.silverenchant.effect.impl.ShieldDisableReduceEffect());
     }
 
     public static void register(EnchantEffect effect) {
@@ -67,11 +83,16 @@ public final class EffectRegistry {
 
     public static EnchantEffect get(String id) {
         init();
-        return id == null ? null : EFFECTS.get(id.toLowerCase(Locale.ROOT));
+        if (id == null) return null;
+        String key = id.toLowerCase(Locale.ROOT);
+        EnchantEffect builtin = EFFECTS.get(key);
+        return builtin != null ? builtin : com.silverenchant.api.OwnedExtensions.effect(key);
     }
 
     public static Set<String> ids() {
         init();
-        return EFFECTS.keySet();
+        var ids = new java.util.HashSet<>(EFFECTS.keySet());
+        ids.addAll(com.silverenchant.api.OwnedExtensions.effectIds());
+        return Set.copyOf(ids);
     }
 }

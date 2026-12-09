@@ -1,0 +1,27 @@
+id: butchers_cut
+display-name: '<yellow>熟手屠切</yellow>'
+description:
+  - '<gray>潜行用斧击杀牛、猪、羊或鸡时，原有掉落翻倍，冷却 25 秒。'
+max-level: 1
+rarity: common
+targets: [WOODEN_AXE, STONE_AXE, GOLDEN_AXE, IRON_AXE, DIAMOND_AXE, NETHERITE_AXE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: drop_multiplier
+    triggers: [kill_entity]
+    multiplier: 2
+    cooldown: 25
+    cooldown-scope: player
+    conditions:
+      - id: target-type
+        types: [COW, PIG, SHEEP, CHICKEN]
+      - id: sneaking
+        value: true

@@ -1,0 +1,25 @@
+id: trail_rations
+display-name: '<aqua>远行口粮</aqua>'
+description:
+  - '<gray>吃下面包、烤马铃薯或熟鱼时多恢复少量饥饿值，冷却 20 秒。'
+max-level: 3
+rarity: common
+targets: [LEATHER_LEGGINGS, CHAINMAIL_LEGGINGS, GOLDEN_LEGGINGS, IRON_LEGGINGS, DIAMOND_LEGGINGS, NETHERITE_LEGGINGS]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: food_bonus
+    triggers: [food_restore]
+    amount: "%level%"
+    cooldown: 20
+    cooldown-scope: player
+    conditions:
+      - id: consume-material
+        materials: [BREAD, BAKED_POTATO, COOKED_COD, COOKED_SALMON]

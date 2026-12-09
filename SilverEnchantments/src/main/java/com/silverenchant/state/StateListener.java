@@ -43,7 +43,7 @@ public final class StateListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onChangedWorld(PlayerChangedWorldEvent event) {
-        states.clearPlayer(event.getPlayer().getUniqueId());
+        states.clearPlayerForWorldChange(event.getPlayer().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

@@ -1,0 +1,23 @@
+id: landing_brace
+display-name: '<yellow>收身落地</yellow>'
+description:
+  - '<gray>潜行落地时降低跌落伤害，每级减免 8%。'
+max-level: 3
+rarity: common
+targets: [LEATHER_BOOTS, CHAINMAIL_BOOTS, GOLDEN_BOOTS, IRON_BOOTS, DIAMOND_BOOTS, NETHERITE_BOOTS]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: damage_reduction
+    triggers: [fall_damage]
+    percent: "0.08 * %level%"
+    conditions:
+      - id: sneaking
+        value: true

@@ -1,0 +1,25 @@
+id: fractured_buckler
+display-name: '<gold>碎盾余势</gold>'
+description:
+  - '<gray>这面盾真正损坏时，短暂获得迅捷以撤出战斗，冷却 40 秒。'
+max-level: 3
+rarity: common
+targets: [SHIELD]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [shield_break]
+    effect: speed
+    target: self
+    duration: "20 + 20 * %level%"
+    amplifier: 0
+    cooldown: 40
+    cooldown-scope: player

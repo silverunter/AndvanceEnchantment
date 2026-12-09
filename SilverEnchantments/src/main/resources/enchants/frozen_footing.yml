@@ -1,0 +1,22 @@
+id: frozen_footing
+display-name: '<green>霜雪余温</green>'
+description:
+  - '<gray>受到冻伤时消除部分冻结进度，不减少这次伤害，冷却 30 秒。'
+max-level: 3
+rarity: common
+targets: [CHAINMAIL_BOOTS, GOLDEN_BOOTS, IRON_BOOTS, DIAMOND_BOOTS, NETHERITE_BOOTS]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: warm_self
+    triggers: [freeze_damage]
+    ticks: "20 + 20 * %level%"
+    cooldown: 30
+    cooldown-scope: player

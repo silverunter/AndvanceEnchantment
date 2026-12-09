@@ -1,0 +1,28 @@
+id: honey_antidote
+display-name: '<aqua>蜜露净蚀</aqua>'
+description:
+  - '<gray>处于凋零状态时喝蜂蜜瓶可清除凋零，冷却 60 秒。'
+max-level: 1
+rarity: common
+targets: [LEATHER_HELMET, CHAINMAIL_HELMET, GOLDEN_HELMET, IRON_HELMET, DIAMOND_HELMET, NETHERITE_HELMET, TURTLE_HELMET]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: cleanse_self
+    triggers: [consume]
+    effect: wither
+    cooldown: 60
+    cooldown-scope: player
+    conditions:
+      - id: consume-material
+        materials: [HONEY_BOTTLE]
+      - id: has-potion-effect
+        effect: wither
+        target: self

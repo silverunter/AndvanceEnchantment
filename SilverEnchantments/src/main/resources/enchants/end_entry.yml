@@ -1,0 +1,28 @@
+id: end_entry
+display-name: '<aqua>末路轻身</aqua>'
+description:
+  - '<gray>切换到末地时短暂获得缓降，冷却 90 秒。'
+max-level: 3
+rarity: common
+targets: [LEATHER_BOOTS, CHAINMAIL_BOOTS, GOLDEN_BOOTS, IRON_BOOTS, DIAMOND_BOOTS, NETHERITE_BOOTS]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [world_entry]
+    effect: slow_falling
+    target: self
+    duration: "60 + 40 * %level%"
+    amplifier: 0
+    cooldown: 90
+    cooldown-scope: player
+    conditions:
+      - id: environment
+        types: [THE_END]

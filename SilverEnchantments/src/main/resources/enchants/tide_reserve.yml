@@ -1,0 +1,25 @@
+id: tide_reserve
+display-name: '<aqua>溺息储备</aqua>'
+description:
+  - '<gray>受到窒息溺水伤害时获得水下呼吸，冷却 35 秒。'
+max-level: 3
+rarity: common
+targets: [LEATHER_HELMET, CHAINMAIL_HELMET, GOLDEN_HELMET, IRON_HELMET, DIAMOND_HELMET, NETHERITE_HELMET, TURTLE_HELMET]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [drowning_damage]
+    effect: water_breathing
+    target: self
+    duration: "40 + 40 * %level%"
+    amplifier: 0
+    cooldown: 35
+    cooldown-scope: player

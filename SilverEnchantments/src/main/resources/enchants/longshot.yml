@@ -1,0 +1,25 @@
+id: longshot
+display-name: '<yellow>远距校准</yellow>'
+description:
+  - '<gray>弹射物命中时仍持此弩，且你离目标16–128 格，追加少量伤害；冷却 6 秒。'
+max-level: 3
+rarity: common
+targets: [CROSSBOW]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: damage_add
+    triggers: [projectile_hit]
+    amount: "0.5 * %level%"
+    cooldown: 6
+    cooldown-scope: player
+    conditions:
+      - id: target-distance
+        min: 16

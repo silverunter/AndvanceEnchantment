@@ -8,6 +8,7 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -85,6 +86,93 @@ public final class EnchantManager {
      */
     public LoadResult prepare(Map<String, Rarity> rarities, Rarity fallback) {
         return loader.read(directory, rarities, fallback);
+    }
+
+    /** Validate an import without altering the live snapshot or the last reload report. */
+    public ValidationReport previewImport(File inbox, String fileName, Map<String, Rarity> rarities, Rarity fallback) {
+        return loader.previewImport(directory, inbox, fileName, rarities, fallback).report();
+    }
+
+    /** List only root import names; discovery never reads YAML files or writes the inbox. */
+    public List<String> importSuggestions(File inbox, String prefix) {
+        if (!prefix.matches("[a-z0-9_.-]{0,52}")) return List.of();
+        var options = new ArrayList<String>();
+        var root = inbox.toPath();
+        var noFollow = java.nio.file.LinkOption.NOFOLLOW_LINKS;
+        try {
+            if (!Files.isDirectory(root, noFollow)
+                    || !root.toRealPath().getParent().equals(root.getParent().toRealPath())) return List.of();
+            try (var entries = Files.newDirectoryStream(root)) {
+                int seen = 0;
+                for (var entry : entries) {
+                    if (++seen > 512) return List.of(); // keep command completion bounded
+                    String name = entry.getFileName().toString();
+                    if (!name.startsWith(prefix) || !EnchantLoader.isTransferName(name)) continue;
+                    var attrs = Files.readAttributes(entry, java.nio.file.attribute.BasicFileAttributes.class, noFollow);
+                    if (attrs.isRegularFile() && attrs.size() <= EnchantLoader.MAX_TRANSFER_BYTES) options.add(name);
+                }
+            }
+        } catch (java.io.IOException | java.nio.file.DirectoryIteratorException ignored) {
+            return List.of();
+        }
+        return options.stream().sorted().limit(20).toList();
+    }
+
+    /** Validate and copy one server-side enchant file without changing the live configuration. */
+    public ValidationReport exportFile(String name, Map<String, Rarity> rarities, Rarity fallback) {
+        var noFollow = java.nio.file.LinkOption.NOFOLLOW_LINKS;
+        if (EnchantLoader.htmlConfigured(directory)) {
+            return exportError("enchantments.html", "Download an updated HTML file from the active configuration editor");
+        }
+        if (!EnchantLoader.isTransferName(name)) {
+            return exportError("exports", "Use a simple lowercase filename such as example.yml");
+        }
+        if (directory == null || directory.getParentFile() == null) {
+            return exportError("enchants", "Could not locate the plugin data directory");
+        }
+        var root = directory.toPath();
+        var input = root.resolve(name);
+        var out = root.resolveSibling("exports");
+        var destination = out.resolve(name);
+        try {
+            var dataRoot = root.getParent().toRealPath();
+            if (!Files.isDirectory(root, noFollow)
+                    || !root.toRealPath().getParent().equals(dataRoot)
+                    || !Files.isRegularFile(input, noFollow)
+                    || !input.toRealPath().getParent().equals(root.toRealPath())) {
+                return exportError("enchants/" + name, "Expected an existing root enchant file");
+            }
+            byte[] bytes;
+            try (var stream = Files.newInputStream(input, noFollow)) {
+                bytes = stream.readNBytes(128 * 1024 + 1);
+            }
+            if (bytes.length > 128 * 1024) return exportError("enchants/" + name, "File exceeds 128 KiB");
+            String captured = java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+                    .decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+            ValidationReport report = loader.validateExport(directory, input.toFile(), captured, rarities, fallback);
+            if (report.hasErrors()) return report;
+            if (Files.notExists(out, noFollow)) Files.createDirectory(out);
+            if (!Files.isDirectory(out, noFollow)
+                    || !out.toRealPath().getParent().equals(dataRoot)) {
+                return exportError("exports", "Expected a separate exports directory");
+            }
+            var draft = Files.createTempFile(out, ".draft-", ".tmp");
+            try {
+                Files.write(draft, bytes);
+                Files.move(draft, destination);
+            } finally {
+                Files.deleteIfExists(draft);
+            }
+            return report;
+        } catch (java.nio.file.FileAlreadyExistsException exception) {
+            return exportError("exports/" + name, "Destination already exists; nothing was overwritten");
+        } catch (java.io.IOException exception) {
+            return exportError("exports/" + name, "Could not read or export the YAML file");
+        }
+    }
+
+    private static ValidationReport exportError(String file, String message) {
+        return new ValidationReport(List.of(Issue.error(file, null, message)));
     }
 
     /**

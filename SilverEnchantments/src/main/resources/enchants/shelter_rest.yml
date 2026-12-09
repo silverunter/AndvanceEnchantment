@@ -1,0 +1,25 @@
+id: shelter_rest
+display-name: '<gold>歇脚安眠</gold>'
+description:
+  - '<gray>成功上床休息时获得短暂生命恢复；室外失眠或取消上床无效，冷却 90 秒。'
+max-level: 3
+rarity: common
+targets: [LEATHER_BOOTS, CHAINMAIL_BOOTS, GOLDEN_BOOTS, IRON_BOOTS, DIAMOND_BOOTS, NETHERITE_BOOTS]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [bed_rest]
+    effect: regeneration
+    target: self
+    duration: "40 + 40 * %level%"
+    amplifier: 0
+    cooldown: 90
+    cooldown-scope: player

@@ -1,0 +1,23 @@
+id: heat_sink
+display-name: '<aqua>散热甲</aqua>'
+description:
+  - '<gray>潜行时受到火焰、熔岩或热地面伤害，按等级减免部分伤害。'
+max-level: 3
+rarity: common
+targets: [LEATHER_CHESTPLATE, CHAINMAIL_CHESTPLATE, GOLDEN_CHESTPLATE, IRON_CHESTPLATE, DIAMOND_CHESTPLATE, NETHERITE_CHESTPLATE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: damage_reduction
+    triggers: [fire_damage]
+    percent: "0.08 * %level%"
+    conditions:
+      - id: sneaking
+        value: true

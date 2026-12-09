@@ -1,0 +1,47 @@
+id: guard_exchange
+display-name: '<gold>格势反击</gold>'
+description:
+  - '<gray>副手持附魔盾承受一击后，四秒内用带同附魔的剑命中可追加伤害。'
+max-level: 3
+rarity: common
+targets: [SHIELD, WOODEN_SWORD, STONE_SWORD, GOLDEN_SWORD, IRON_SWORD, DIAMOND_SWORD, NETHERITE_SWORD]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: state_set
+    triggers: [take_damage]
+    scope: player
+    key: guard_exchange_charge
+    value: 1
+    duration: 4
+    conditions:
+      - id: item-type
+        materials: [SHIELD]
+  - id: damage_add
+    triggers: [melee_attack]
+    amount: "0.5 * %level%"
+    conditions:
+      - id: item-type
+        materials: [WOODEN_SWORD, STONE_SWORD, GOLDEN_SWORD, IRON_SWORD, DIAMOND_SWORD, NETHERITE_SWORD]
+      - id: state
+        scope: player
+        key: guard_exchange_charge
+        min: 1
+  - id: state_clear
+    triggers: [melee_attack]
+    scope: player
+    key: guard_exchange_charge
+    conditions:
+      - id: item-type
+        materials: [WOODEN_SWORD, STONE_SWORD, GOLDEN_SWORD, IRON_SWORD, DIAMOND_SWORD, NETHERITE_SWORD]
+      - id: state
+        scope: player
+        key: guard_exchange_charge
+        min: 1

@@ -72,6 +72,21 @@ public final class ArgSchemas {
         effect("life_steal", Map.of("percent", Kind.NUMBER));
         effectWithTarget("heal", Map.of("amount", Kind.NUMBER));
         effect("xp", Map.of("multiplier", Kind.NUMBER, "amount", Kind.NUMBER));
+        effect("repair_item", Map.of("amount", Kind.NUMBER));
+        effect("cleanse_self", Map.of("effect", Kind.TEXT));
+        effect("remove_potion", Map.of("effect", Kind.TEXT));
+        effect("rewind_damage", Map.of("max-health", Kind.NUMBER));
+        effect("harvest_bonus", Map.of("materials", Kind.LIST, "amount", Kind.NUMBER));
+        effect("harvest_gather", Map.of("materials", Kind.LIST));
+        effect("mend_efficiency", Map.of("amount", Kind.NUMBER));
+        effect("food_bonus", Map.of("amount", Kind.NUMBER));
+        effect("extinguish_self", Map.of());
+        effect("shot_velocity", Map.of("multiplier", Kind.NUMBER));
+        effect("recoil_step", Map.of("strength", Kind.NUMBER));
+        effect("natural_heal_bonus", Map.of("amount", Kind.NUMBER));
+        effect("sprint_exhaustion", Map.of("multiplier", Kind.NUMBER));
+        effect("warm_self", Map.of("ticks", Kind.NUMBER));
+        effect("shield_disable_reduce", Map.of("ticks", Kind.NUMBER));
         effect("drop_multiplier", Map.of("multiplier", Kind.NUMBER));
         effectWithTarget("knockback", Map.of("strength", Kind.NUMBER, "vertical", Kind.NUMBER));
         effect("durability", Map.of("chance", Kind.NUMBER));
@@ -88,6 +103,7 @@ public final class ArgSchemas {
                 "amount", Kind.NUMBER,
                 "max", Kind.NUMBER,
                 "duration", Kind.NUMBER));
+        effect("set_local", Map.of("name", Kind.TEXT, "value", Kind.NUMBER));
         effect("state_set", Map.of(
                 "key", Kind.TEXT,
                 "scope", Kind.SCOPE,
@@ -110,6 +126,18 @@ public final class ArgSchemas {
         condition("has-potion-effect", Map.of("effect", Kind.TEXT, "target", Kind.TEXT));
         condition("on-fire", Map.of("target", Kind.TEXT));
         condition("block-type", Map.of("blocks", Kind.LIST));
+        condition("mature-crop", Map.of());
+        condition("projectile-damage", Map.of());
+        condition("item-type", Map.of("materials", Kind.LIST));
+        condition("fish-material", Map.of("materials", Kind.LIST));
+        condition("consume-material", Map.of("materials", Kind.LIST));
+        condition("water-bottle", Map.of());
+        condition("draw-force", Map.of("min", Kind.NUMBER, "max", Kind.NUMBER));
+        condition("shot-ammo", Map.of("materials", Kind.LIST));
+        condition("target-distance", Map.of("min", Kind.NUMBER, "max", Kind.NUMBER));
+        condition("environment", Map.of("types", Kind.LIST));
+        condition("biome", Map.of("biomes", Kind.LIST));
+        condition("standing_on", Map.of("blocks", Kind.LIST));
         condition("y-level", Map.of("above", Kind.NUMBER, "below", Kind.NUMBER));
         condition("state", Map.of(
                 "key", Kind.TEXT,

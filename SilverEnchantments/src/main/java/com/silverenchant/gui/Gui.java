@@ -130,6 +130,12 @@ public abstract class Gui implements InventoryHolder {
         return item;
     }
 
+    protected final void appendWorldRestriction(List<String> lore, String enchantId) {
+        if (!plugin.config().allowsEffects(player) || !plugin.config().allowsEnchant(player, enchantId)) {
+            lore.add(com.silverenchant.text.Layout.line("当前世界", "<red>自定义效果禁用"));
+        }
+    }
+
     protected ItemStack filler() {
         return GuiStyle.background();
     }

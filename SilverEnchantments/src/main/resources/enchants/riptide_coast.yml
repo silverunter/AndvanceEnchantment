@@ -1,0 +1,25 @@
+id: riptide_coast
+display-name: '<aqua>激流续游</aqua>'
+description:
+  - '<gray>激流发动后短暂获得海豚的恩惠，便于入水后继续游泳，冷却 12 秒。'
+max-level: 3
+rarity: common
+targets: [TRIDENT]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [riptide]
+    effect: dolphins_grace
+    target: self
+    duration: "20 + 20 * %level%"
+    amplifier: 0
+    cooldown: 12
+    cooldown-scope: player

@@ -22,6 +22,7 @@ import org.bukkit.inventory.ItemStack;
 
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
 
 /**
  * 效果执行上下文：把「谁、用哪件物品、什么附魔、多少级、触发了什么事件」打包在一起。
@@ -36,8 +37,10 @@ public final class EffectContext {
     private final EnchantDefinition enchant;
     private final int level;
     private final Trigger trigger;
+    private final String triggerId;
     private final Event event;
     private final ExecutionChain chain;
+    private final Map<String, Double> locals;
 
     /**
      * 兼容旧构造：没有显式链路时自建一条根链（预算与深度取默认值）。
@@ -62,7 +65,22 @@ public final class EffectContext {
     public EffectContext(SilverEnchantments plugin, Player player, LivingEntity victim, ItemStack item,
                          EnchantDefinition enchant, int level, Trigger trigger, Event event,
                          ExecutionChain chain, LivingEntity attacker) {
+        this(plugin, player, victim, item, enchant, level, trigger, event, chain, attacker, Map.of());
+    }
+
+    /** Create a continuation with an independent copy of the captured local values. */
+    public EffectContext(SilverEnchantments plugin, Player player, LivingEntity victim, ItemStack item,
+                         EnchantDefinition enchant, int level, Trigger trigger, Event event,
+                         ExecutionChain chain, LivingEntity attacker, Map<String, Double> localSnapshot) {
+        this(plugin, player, victim, item, enchant, level, trigger, trigger == null ? null : trigger.id(),
+                event, chain, attacker, localSnapshot);
+    }
+
+    public EffectContext(SilverEnchantments plugin, Player player, LivingEntity victim, ItemStack item,
+                         EnchantDefinition enchant, int level, Trigger trigger, String triggerId, Event event,
+                         ExecutionChain chain, LivingEntity attacker, Map<String, Double> localSnapshot) {
         this.plugin = plugin;
+        this.triggerId = triggerId;
         this.player = player;
         this.victim = victim;
         this.attacker = attacker;
@@ -72,6 +90,25 @@ public final class EffectContext {
         this.trigger = trigger;
         this.event = event;
         this.chain = chain;
+        this.locals = new HashMap<>();
+        localSnapshot.forEach(this::setLocal);
+    }
+
+    public void setLocal(String name, double value) {
+        if (name == null || name.isEmpty() || !Double.isFinite(value)) {
+            throw new IllegalArgumentException("Local name must be nonempty and value finite");
+        }
+        locals.put(name, value);
+    }
+
+    /** Returns null for a local that has not been assigned. */
+    public Double local(String name) {
+        return locals.get(name);
+    }
+
+    /** Immutable snapshot, suitable for capturing when scheduling a continuation. */
+    public Map<String, Double> localSnapshot() {
+        return Map.copyOf(locals);
     }
 
     public SilverEnchantments plugin() {
@@ -103,6 +140,9 @@ public final class EffectContext {
         return level;
     }
 
+    public String triggerId() { return triggerId; }
+
+    /** The built-in trigger, or null for an explicitly registered external trigger. */
     public Trigger trigger() {
         return trigger;
     }

@@ -1,0 +1,26 @@
+id: seed_satchel
+display-name: '<green>种籽袋</green>'
+description:
+  - '<gray>潜行收割成熟谷物时将种子收入背包，背包放不下的部分照常掉落。'
+max-level: 1
+rarity: common
+targets: [WOODEN_HOE, STONE_HOE, GOLDEN_HOE, IRON_HOE, DIAMOND_HOE, NETHERITE_HOE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: harvest_gather
+    triggers: [block_harvest]
+    materials: [WHEAT_SEEDS, BEETROOT_SEEDS]
+    conditions:
+      - id: block-type
+        blocks: [WHEAT, BEETROOTS]
+      - id: mature-crop
+      - id: sneaking
+        value: true

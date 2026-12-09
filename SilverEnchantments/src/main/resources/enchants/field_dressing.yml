@@ -1,0 +1,31 @@
+id: field_dressing
+display-name: '<gold>战后包扎</gold>'
+description:
+  - '<gray>潜行击杀生物后，一秒后仍潜行且未满血才治疗自身，冷却 24 秒。'
+max-level: 3
+rarity: common
+targets: [WOODEN_AXE, STONE_AXE, GOLDEN_AXE, IRON_AXE, DIAMOND_AXE, NETHERITE_AXE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+conditions:
+  - id: sneaking
+    value: true
+effects:
+  - id: heal
+    triggers: [kill_entity]
+    amount: "0.5 * %level%"
+    delay-ticks: 20
+    cooldown: 24
+    cooldown-scope: player
+    conditions:
+      - id: sneaking
+        value: true
+      - id: health
+        below: 100

@@ -98,6 +98,11 @@ public final class ExecutionChain {
         return budget.take();
     }
 
+    /** Claim an event-local action across every node sharing this chain's budget. */
+    public boolean claimOnce(Object event, String key) {
+        return event != null && key != null && budget.claimOnce(event, key);
+    }
+
     /** 剩余预算（仅用于日志）。 */
     public int remainingBudget() {
         return budget.remaining();
@@ -167,6 +172,7 @@ public final class ExecutionChain {
     private static final class Budget {
 
         private final AtomicInteger remaining;
+        private final java.util.Map<Object, Set<String>> claims = new java.util.WeakHashMap<>();
 
         private Budget(int initial) {
             this.remaining = new AtomicInteger(initial);
@@ -186,6 +192,10 @@ public final class ExecutionChain {
 
         int remaining() {
             return remaining.get();
+        }
+
+        synchronized boolean claimOnce(Object event, String key) {
+            return claims.computeIfAbsent(event, ignored -> new java.util.HashSet<>()).add(key);
         }
     }
 }

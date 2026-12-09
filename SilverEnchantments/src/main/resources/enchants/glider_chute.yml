@@ -1,0 +1,25 @@
+id: glider_chute
+display-name: '<green>收翼缓降</green>'
+description:
+  - '<gray>装备鞘翅结束滑翔时短暂缓降，冷却 45 秒。'
+max-level: 3
+rarity: common
+targets: [ELYTRA]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [glide_end]
+    effect: slow_falling
+    target: self
+    duration: "20 + 20 * %level%"
+    amplifier: 0
+    cooldown: 45
+    cooldown-scope: player

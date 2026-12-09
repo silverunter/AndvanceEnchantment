@@ -1,0 +1,26 @@
+id: ore_memory
+display-name: '<green>矿石余识</green>'
+description:
+  - '<gray>在深处开采会自然掉经验的指定深板岩矿石时，额外掉落少量经验。'
+max-level: 3
+rarity: common
+targets: [WOODEN_PICKAXE, STONE_PICKAXE, GOLDEN_PICKAXE, IRON_PICKAXE, DIAMOND_PICKAXE, NETHERITE_PICKAXE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: xp
+    triggers: [block_break]
+    multiplier: 1
+    amount: "%level%"
+    conditions:
+      - id: block-type
+        blocks: [DEEPSLATE_COAL_ORE, DEEPSLATE_LAPIS_ORE, DEEPSLATE_REDSTONE_ORE, DEEPSLATE_DIAMOND_ORE, DEEPSLATE_EMERALD_ORE]
+      - id: y-level
+        below: 1

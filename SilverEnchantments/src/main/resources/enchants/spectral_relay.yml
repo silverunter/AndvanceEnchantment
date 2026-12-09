@@ -1,0 +1,34 @@
+id: spectral_relay
+display-name: '<yellow>曳光传令</yellow>'
+description:
+  - '<gray>用弩射出光灵箭，给四格内视线内最近一名同队玩家短暂迅捷；冷却 20 秒。'
+max-level: 3
+rarity: common
+targets: [CROSSBOW]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [bow_release]
+    effect: speed
+    target: nearest
+    radius: 4
+    limit: 1
+    faction: ally
+    types: [PLAYER]
+    line-of-sight: true
+    include-self: false
+    duration: "20 + 20 * %level%"
+    amplifier: 0
+    cooldown: 20
+    cooldown-scope: player
+    conditions:
+      - id: shot-ammo
+        materials: [SPECTRAL_ARROW]

@@ -1,0 +1,23 @@
+id: wither_shell
+display-name: '<gold>枯蚀护甲</gold>'
+description:
+  - '<gray>生命低于 45% 时减轻凋零状态伤害，但不会清除效果。'
+max-level: 3
+rarity: common
+targets: [LEATHER_CHESTPLATE, CHAINMAIL_CHESTPLATE, GOLDEN_CHESTPLATE, IRON_CHESTPLATE, DIAMOND_CHESTPLATE, NETHERITE_CHESTPLATE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: damage_reduction
+    triggers: [wither_damage]
+    percent: "0.07 * %level%"
+    conditions:
+      - id: health
+        below: 45

@@ -138,9 +138,7 @@ public final class EnchantStorage {
         String namespace = namespace(plugin);
         for (NamespacedKey namespacedKey : new java.util.HashSet<>(container.getKeys())) {
             if (namespacedKey.getNamespace().equalsIgnoreCase(namespace)
-                    && namespacedKey.getKey().startsWith(PREFIX)
-                    && !namespacedKey.getKey().equals(DISPLAY_KEY)
-                    && !namespacedKey.getKey().equals(GLINT_KEY)) {
+                    && isEnchantTag(container, namespacedKey)) {
                 container.remove(namespacedKey);
             }
         }
@@ -183,7 +181,7 @@ public final class EnchantStorage {
                 continue;
             }
             String raw = namespacedKey.getKey();
-            if (!raw.startsWith(PREFIX) || raw.equals(DISPLAY_KEY) || raw.equals(GLINT_KEY)) {
+            if (!isEnchantTag(container, namespacedKey)) {
                 continue;
             }
             Integer level = container.get(namespacedKey, PersistentDataType.INTEGER);
@@ -208,7 +206,7 @@ public final class EnchantStorage {
                 continue;
             }
             String raw = namespacedKey.getKey();
-            if (!raw.startsWith(PREFIX) || raw.equals(DISPLAY_KEY) || raw.equals(GLINT_KEY)) {
+            if (!isEnchantTag(container, namespacedKey)) {
                 continue;
             }
             String id = raw.substring(PREFIX.length());
@@ -220,6 +218,13 @@ public final class EnchantStorage {
                 container.remove(namespacedKey);
             }
         }
+    }
+
+    private static boolean isEnchantTag(PersistentDataContainer container, NamespacedKey key) {
+        String raw = key.getKey();
+        return raw.startsWith(PREFIX) && !raw.equals(DISPLAY_KEY) && !raw.equals(GLINT_KEY)
+                && !raw.equals(com.silverenchant.state.StateService.ITEM_UID_KEY)
+                && container.has(key, PersistentDataType.INTEGER);
     }
 
     private static NamespacedKey key(SilverEnchantments plugin, String canonical) {

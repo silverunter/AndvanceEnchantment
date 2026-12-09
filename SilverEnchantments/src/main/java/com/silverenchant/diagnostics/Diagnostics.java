@@ -235,7 +235,7 @@ public final class Diagnostics {
         }
         result.sort(Comparator.comparingLong(DiagRow::nanos)
                 .thenComparingLong(DiagRow::calls)
-                .reversed());
+                .reversed().thenComparing(DiagRow::id));
         return result.size() <= limit ? List.copyOf(result) : List.copyOf(result.subList(0, limit));
     }
 }

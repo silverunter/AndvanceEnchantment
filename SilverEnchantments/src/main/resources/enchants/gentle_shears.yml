@@ -1,0 +1,26 @@
+id: gentle_shears
+display-name: '<gold>温手剪</gold>'
+description:
+  - '<gray>给羊剪毛时，顺便治疗它少量生命；同一只羊的冷却为 15 秒。'
+max-level: 3
+rarity: common
+targets: [SHEARS]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: heal
+    triggers: [shear]
+    target: victim
+    amount: "%level%"
+    cooldown: 15
+    cooldown-scope: pair
+    conditions:
+      - id: target-type
+        types: [SHEEP]

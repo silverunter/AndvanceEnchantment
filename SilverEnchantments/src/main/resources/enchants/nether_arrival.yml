@@ -1,0 +1,28 @@
+id: nether_arrival
+display-name: '<aqua>炎门整备</aqua>'
+description:
+  - '<gray>切换到下界时短暂获得抗火，冷却 90 秒。'
+max-level: 3
+rarity: common
+targets: [LEATHER_BOOTS, CHAINMAIL_BOOTS, GOLDEN_BOOTS, IRON_BOOTS, DIAMOND_BOOTS, NETHERITE_BOOTS]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [world_entry]
+    effect: fire_resistance
+    target: self
+    duration: "40 + 40 * %level%"
+    amplifier: 0
+    cooldown: 90
+    cooldown-scope: player
+    conditions:
+      - id: environment
+        types: [NETHER]

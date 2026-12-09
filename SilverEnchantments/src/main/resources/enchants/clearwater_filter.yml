@@ -1,0 +1,26 @@
+id: clearwater_filter
+display-name: '<green>清泉洗凝</green>'
+description:
+  - '<gray>用桶汲水时清除自身缓慢状态，冷却 45 秒。'
+max-level: 1
+rarity: common
+targets: [LEATHER_HELMET, CHAINMAIL_HELMET, GOLDEN_HELMET, IRON_HELMET, DIAMOND_HELMET, NETHERITE_HELMET, TURTLE_HELMET]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: cleanse_self
+    triggers: [water_fill]
+    effect: slowness
+    cooldown: 45
+    cooldown-scope: player
+    conditions:
+      - id: has-potion-effect
+        effect: slowness
+        target: self

@@ -1,0 +1,26 @@
+id: frost_shatter
+display-name: '<gold>破霜</gold>'
+description:
+  - '<gray>近战命中已有缓慢效果的目标时附加伤害，冷却 5 秒。'
+max-level: 3
+rarity: common
+targets: [WOODEN_AXE, STONE_AXE, GOLDEN_AXE, IRON_AXE, DIAMOND_AXE, NETHERITE_AXE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: damage_add
+    triggers: [melee_attack]
+    amount: "0.5 + 0.5 * %level%"
+    cooldown: 5
+    cooldown-scope: pair
+    conditions:
+      - id: has-potion-effect
+        effect: slowness
+        target: victim

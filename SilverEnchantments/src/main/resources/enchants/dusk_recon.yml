@@ -1,0 +1,36 @@
+id: dusk_recon
+display-name: '<yellow>暮巡显踪</yellow>'
+description:
+  - '<gray>夜里击杀指定亡灵，让其附近视线内最多三只指定亡灵短暂发光，冷却 18 秒。'
+max-level: 3
+rarity: common
+targets: [WOODEN_SWORD, STONE_SWORD, GOLDEN_SWORD, IRON_SWORD, DIAMOND_SWORD, NETHERITE_SWORD]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [kill_entity]
+    effect: glowing
+    target: radius
+    radius: 6
+    limit: 3
+    types: [ZOMBIE, HUSK, DROWNED, SKELETON, STRAY, WITHER_SKELETON, BOGGED]
+    line-of-sight: true
+    include-self: false
+    duration: "20 + 20 * %level%"
+    amplifier: 0
+    cooldown: 18
+    cooldown-scope: player
+    conditions:
+      - id: time
+        min: 13000
+        max: 23000
+      - id: target-type
+        types: [ZOMBIE, HUSK, DROWNED, SKELETON, STRAY, WITHER_SKELETON, BOGGED]

@@ -1,0 +1,27 @@
+id: retreat_snap
+display-name: '<yellow>蹲弦撤步</yellow>'
+description:
+  - '<gray>潜行短拉放箭时向后撤步，冷却 10 秒；不改箭矢速度。'
+max-level: 3
+rarity: common
+targets: [BOW]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: recoil_step
+    triggers: [bow_release]
+    strength: "0.13 + 0.05 * %level%"
+    cooldown: 10
+    cooldown-scope: player
+    conditions:
+      - id: draw-force
+        max: 0.6
+      - id: sneaking
+        value: true

@@ -1,0 +1,23 @@
+id: echo_dampener
+display-name: '<gold>震声阻隔</gold>'
+description:
+  - '<gray>潜行时减轻监守者的声波伤害，不减免普通近战攻击。'
+max-level: 3
+rarity: common
+targets: [LEATHER_HELMET, CHAINMAIL_HELMET, GOLDEN_HELMET, IRON_HELMET, DIAMOND_HELMET, NETHERITE_HELMET, TURTLE_HELMET]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: damage_reduction
+    triggers: [sonic_damage]
+    percent: "0.06 * %level%"
+    conditions:
+      - id: sneaking
+        value: true

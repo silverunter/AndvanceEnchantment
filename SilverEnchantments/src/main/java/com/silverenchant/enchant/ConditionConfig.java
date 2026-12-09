@@ -11,7 +11,34 @@ import java.util.Map;
  *   chance: "0.1 * %level%"
  * </pre>
  */
-public record ConditionConfig(String id, boolean inverted, Map<String, Object> args) {
+public record ConditionConfig(String id, boolean inverted, Map<String, Object> args,
+                              List<ConditionConfig> children) {
+
+    public ConditionConfig {
+        args = Map.copyOf(args);
+        children = List.copyOf(children);
+    }
+
+    public ConditionConfig(String id, boolean inverted, Map<String, Object> args) {
+        this(id, inverted, args, List.of());
+    }
+
+    public static boolean isGroup(String id) {
+        return "all".equals(id) || "any".equals(id) || "not".equals(id);
+    }
+
+    public boolean containsAny(java.util.Set<String> ids) {
+        return anyMatching(node -> ids.contains(node.id()));
+    }
+
+    /** Includes this node; used for planning before deferred conditions can execute. */
+    public boolean anyMatching(java.util.function.Predicate<ConditionConfig> predicate) {
+        if (predicate.test(this)) return true;
+        for (ConditionConfig child : children) {
+            if (child.anyMatching(predicate)) return true;
+        }
+        return false;
+    }
 
     public static ConditionConfig of(Map<?, ?> raw) {
         String id = asString(raw.get("id"), "");

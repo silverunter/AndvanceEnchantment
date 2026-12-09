@@ -1,0 +1,29 @@
+id: rebuff_guard
+display-name: '<yellow>低盾拒敌</yellow>'
+description:
+  - '<gray>副手持盾潜行时受到非弹射物攻击，将近身攻击者推开，冷却 14 秒。'
+max-level: 3
+rarity: common
+targets: [SHIELD]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: knockback
+    triggers: [take_damage]
+    target: attacker
+    strength: "0.18 + 0.05 * %level%"
+    vertical: 0.12
+    cooldown: 14
+    cooldown-scope: player
+    conditions:
+      - id: projectile-damage
+        invert: true
+      - id: sneaking
+        value: true

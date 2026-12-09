@@ -1,0 +1,43 @@
+id: shield_readiness
+display-name: '<gold>换手架盾</gold>'
+description:
+  - '<gray>把盾切到副手后的四秒内，抵消下一次攻击伤害的一部分；准备冷却 12 秒。'
+max-level: 3
+rarity: common
+targets: [SHIELD]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: state_set
+    triggers: [swap_shield_in]
+    scope: player
+    key: shield_readiness_ready
+    value: 1
+    duration: 4
+    cooldown: 12
+    cooldown-scope: player
+  - id: absorb
+    triggers: [take_damage]
+    amount: "0.5 * %level%"
+    max-percent: 0.45
+    conditions:
+      - id: state
+        scope: player
+        key: shield_readiness_ready
+        min: 1
+  - id: state_clear
+    triggers: [take_damage]
+    scope: player
+    key: shield_readiness_ready
+    conditions:
+      - id: state
+        scope: player
+        key: shield_readiness_ready
+        min: 1

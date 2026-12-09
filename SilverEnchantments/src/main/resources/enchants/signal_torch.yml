@@ -1,0 +1,38 @@
+id: signal_torch
+display-name: '<aqua>灵火信标</aqua>'
+description:
+  - '<gray>地下潜行放置灵魂火把时，为视线内最近的一名同队玩家短暂提供抗性，冷却 25 秒。'
+max-level: 3
+rarity: common
+targets: [LEATHER_CHESTPLATE, CHAINMAIL_CHESTPLATE, GOLDEN_CHESTPLATE, IRON_CHESTPLATE, DIAMOND_CHESTPLATE, NETHERITE_CHESTPLATE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [block_place]
+    effect: resistance
+    target: nearest
+    faction: ally
+    types: [PLAYER]
+    radius: 5
+    limit: 1
+    include-self: false
+    line-of-sight: true
+    duration: "20 + 20 * %level%"
+    amplifier: 0
+    cooldown: 25
+    cooldown-scope: player
+    conditions:
+      - id: block-type
+        blocks: [SOUL_TORCH, SOUL_WALL_TORCH]
+      - id: y-level
+        below: 1
+      - id: sneaking
+        value: true

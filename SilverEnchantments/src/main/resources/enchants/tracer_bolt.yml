@@ -1,0 +1,29 @@
+id: tracer_bolt
+display-name: '<yellow>暮色曳光</yellow>'
+description:
+  - '<gray>暮色或夜里，弹射物命中时若仍手持这把弩，目标短暂发光，冷却 7 秒。'
+max-level: 3
+rarity: common
+targets: [CROSSBOW]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [projectile_hit]
+    effect: glowing
+    target: victim
+    duration: "20 + 20 * %level%"
+    amplifier: 0
+    cooldown: 7
+    cooldown-scope: player
+    conditions:
+      - id: time
+        min: 12000
+        max: 23000

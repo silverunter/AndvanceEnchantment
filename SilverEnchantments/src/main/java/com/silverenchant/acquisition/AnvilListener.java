@@ -54,21 +54,23 @@ public final class AnvilListener implements Listener {
 
         Map<String, Integer> resultEnchants = new LinkedHashMap<>(EnchantStorage.getEnchants(result));
         boolean rightIsBook = ItemUtils.isBook(right);
+        boolean resultIsBook = ItemUtils.isBook(result);
         double cost = 0;
         int applied = 0;
 
-        for (Map.Entry<String, Integer> entry : rightEnchants.entrySet()) {
+        for (Map.Entry<String, Integer> entry : new java.util.TreeMap<>(rightEnchants).entrySet()) {
             EnchantDefinition definition = plugin.enchants().get(entry.getKey());
             if (definition == null || !definition.enabled() || !definition.acquisition().anvil()) {
                 continue;
             }
-            if (rightIsBook && !definition.supportsBook()) {
+            if ((rightIsBook || resultIsBook) && !definition.supportsBook()) {
                 continue;
             }
-            if (!rightIsBook && !definition.applicableTo(result.getType())) {
+            if (!resultIsBook && !definition.applicableTo(result.getType())) {
                 continue;
             }
-            if (!plugin.enchants().conflictsOn(result, definition).isEmpty()) {
+            if (!plugin.enchants().conflictsOn(result, definition).isEmpty()
+                    || conflictsWithPlanned(definition, resultEnchants)) {
                 continue;
             }
 
@@ -90,7 +92,7 @@ public final class AnvilListener implements Listener {
             }
 
             resultEnchants.put(definition.id(), merged);
-            cost += plugin.config().anvilBaseCost() + plugin.config().anvilCostPerLevel() * merged;
+            cost += plugin.config().anvilCost(definition.rarity().id(), merged);
             applied++;
         }
 
@@ -104,17 +106,6 @@ public final class AnvilListener implements Listener {
             return;
         }
 
-        // 原版附魔冲突检查（配置 conflicts 中写了原版附魔键名时生效）
-        for (Enchantment enchantment : result.getEnchantments().keySet()) {
-            String key = enchantment.getKey().getKey();
-            for (String id : resultEnchants.keySet()) {
-                EnchantDefinition definition = plugin.enchants().get(id);
-                if (definition != null && definition.conflicts().contains(key)) {
-                    resultEnchants.remove(id);
-                }
-            }
-        }
-
         EnchantStorage.applyAll(result, resultEnchants);
         event.setResult(result);
 
@@ -126,6 +117,17 @@ public final class AnvilListener implements Listener {
             }
             view.setRepairCost(finalCost);
         }
+    }
+
+    private boolean conflictsWithPlanned(EnchantDefinition incoming, Map<String, Integer> planned) {
+        for (String id : planned.keySet()) {
+            if (id.equals(incoming.id())) continue;
+            EnchantDefinition other = plugin.enchants().get(id);
+            if (incoming.conflicts().contains(id) || (other != null && other.conflicts().contains(incoming.id()))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private ItemStack createBaseResult(ItemStack left, ItemStack right) {

@@ -1,0 +1,25 @@
+id: undead_forge
+display-name: '<aqua>亡者锻痕</aqua>'
+description:
+  - '<gray>用剑击杀指定亡灵时，修复这把剑少量耐久，冷却 12 秒。'
+max-level: 3
+rarity: common
+targets: [WOODEN_SWORD, STONE_SWORD, GOLDEN_SWORD, IRON_SWORD, DIAMOND_SWORD, NETHERITE_SWORD]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: repair_item
+    triggers: [kill_entity]
+    amount: "%level%"
+    cooldown: 12
+    cooldown-scope: player
+    conditions:
+      - id: target-type
+        types: [ZOMBIE, HUSK, DROWNED, SKELETON, STRAY, WITHER_SKELETON, BOGGED]

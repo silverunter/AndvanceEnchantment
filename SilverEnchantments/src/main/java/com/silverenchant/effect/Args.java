@@ -62,6 +62,29 @@ public final class Args {
         return fallback;
     }
 
+    private static final java.util.regex.Pattern LOCAL_REFERENCE =
+            java.util.regex.Pattern.compile("%local_([a-z][a-z0-9_]{0,47})%");
+
+    public static String localReference(Object value) {
+        if (!(value instanceof String text)) return null;
+        var match = LOCAL_REFERENCE.matcher(text.trim());
+        return match.matches() ? match.group(1) : null;
+    }
+
+    public double numberOrLocal(String key, double fallback) {
+        String name = localReference(values.get(key.toLowerCase(Locale.ROOT)));
+        if (name == null) return number(key, fallback);
+        Double assigned = context.local(name);
+        if (assigned != null) return assigned;
+        if (context.enchant() != null && context.variables().containsKey("local_" + name)) {
+            return number(key, fallback);
+        }
+        if (context.enchant() != null && WARNED.add(context.enchant().id() + "/missing-local/" + name)) {
+            context.warn("Skipped effect: unassigned local variable " + name);
+        }
+        return Double.NaN;
+    }
+
     public double number(String key) {
         return number(key, 0);
     }

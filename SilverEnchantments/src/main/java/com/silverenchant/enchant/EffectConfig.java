@@ -29,16 +29,29 @@ public record EffectConfig(
         List<ConditionConfig> conditions,
         Map<String, Object> args,
         String cooldown,
-        Scope cooldownScope
+        Scope cooldownScope,
+        int delayTicks,
+        List<String> externalTriggers
 ) {
 
     /** 兼容旧调用点（测试与内部构造）：没有冷却。 */
     public EffectConfig(String id, List<Trigger> triggers, List<ConditionConfig> conditions,
                         Map<String, Object> args) {
-        this(id, triggers, conditions, args, null, Scope.PLAYER);
+        this(id, triggers, conditions, args, null, Scope.PLAYER, 0);
+    }
+
+    public EffectConfig(String id, List<Trigger> triggers, List<ConditionConfig> conditions,
+                        Map<String, Object> args, String cooldown, Scope cooldownScope) {
+        this(id, triggers, conditions, args, cooldown, cooldownScope, 0);
+    }
+
+    public EffectConfig(String id, List<Trigger> triggers, List<ConditionConfig> conditions,
+                        Map<String, Object> args, String cooldown, Scope cooldownScope, int delayTicks) {
+        this(id, triggers, conditions, args, cooldown, cooldownScope, delayTicks, List.of());
     }
 
     public EffectConfig {
+        externalTriggers = List.copyOf(externalTriggers);
         cooldownScope = cooldownScope == null ? Scope.PLAYER : cooldownScope;
         if (cooldown != null) {
             String trimmed = cooldown.trim();
@@ -51,6 +64,10 @@ public record EffectConfig(
     }
 
     public boolean runsOn(Trigger trigger) {
-        return triggers.isEmpty() || triggers.contains(trigger);
+        return trigger != null && ((triggers.isEmpty() && externalTriggers.isEmpty()) || triggers.contains(trigger));
+    }
+
+    public boolean runsOnExternal(String id) {
+        return externalTriggers.contains(id);
     }
 }

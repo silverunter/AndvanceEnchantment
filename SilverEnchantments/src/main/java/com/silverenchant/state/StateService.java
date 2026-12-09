@@ -90,7 +90,7 @@ public final class StateService {
             return null;
         }
         UUID owner = player == null ? null : player.getUniqueId();
-        return switch (scope) {
+        StateKey key = switch (scope) {
             case PLAYER -> owner == null ? null : StateKey.player(enchant, name, owner);
             case ITEM -> {
                 UUID identity = itemId(item);
@@ -107,6 +107,8 @@ public final class StateService {
                 yield StateKey.pair(enchant, name, owner, victim.getUniqueId());
             }
         };
+        var rules = plugin.matchRules();
+        return key == null || owner == null || rules == null ? key : key.inPartition(rules.statePartition(owner));
     }
 
     /**
@@ -203,7 +205,8 @@ public final class StateService {
         if (!enabled() || ticks <= 0) {
             return true;
         }
-        StateKey key = keyOf(context, scope, name);
+        StateKey key = keyOf(context, scope, context.trigger() == com.silverenchant.effect.Trigger.WORLD_ENTRY
+                ? StateStore.WORLD_ENTRY_COOLDOWN_PREFIX + name : name);
         if (key == null) {
             return true;
         }
@@ -214,7 +217,8 @@ public final class StateService {
         if (!enabled()) {
             return 0;
         }
-        StateKey key = keyOf(context, scope, name);
+        StateKey key = keyOf(context, scope, context.trigger() == com.silverenchant.effect.Trigger.WORLD_ENTRY
+                ? StateStore.WORLD_ENTRY_COOLDOWN_PREFIX + name : name);
         return key == null ? 0 : store.remaining(key, now());
     }
 
@@ -245,6 +249,10 @@ public final class StateService {
     // ------------------------------------------------------------------
     // 生命周期
     // ------------------------------------------------------------------
+
+    public int clearPlayerForWorldChange(UUID player) {
+        return store.clearPlayerForWorldChange(player);
+    }
 
     public int clearPlayer(UUID player) {
         return store.clearPlayer(player);

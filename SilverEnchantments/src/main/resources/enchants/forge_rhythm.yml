@@ -1,0 +1,25 @@
+id: forge_rhythm
+display-name: '<yellow>锻磨余劲</yellow>'
+description:
+  - '<gray>镐发生原版经验修补时短暂获得急迫，冷却 26 秒。'
+max-level: 3
+rarity: common
+targets: [WOODEN_PICKAXE, STONE_PICKAXE, GOLDEN_PICKAXE, IRON_PICKAXE, DIAMOND_PICKAXE, NETHERITE_PICKAXE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [mend]
+    effect: haste
+    target: self
+    duration: "20 + 20 * %level%"
+    amplifier: 0
+    cooldown: 26
+    cooldown-scope: player

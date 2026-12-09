@@ -1,0 +1,27 @@
+id: fleece_harvest
+display-name: '<gold>整幅取毛</gold>'
+description:
+  - '<gray>潜行剪羊毛时，原有羊毛掉落翻倍，冷却 20 秒。'
+max-level: 1
+rarity: common
+targets: [SHEARS]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: drop_multiplier
+    triggers: [shear]
+    multiplier: 2
+    cooldown: 20
+    cooldown-scope: player
+    conditions:
+      - id: target-type
+        types: [SHEEP]
+      - id: sneaking
+        value: true

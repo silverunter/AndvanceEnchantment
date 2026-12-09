@@ -1,0 +1,30 @@
+id: cave_gleam
+display-name: '<green>藤果微光</green>'
+description:
+  - '<gray>潜行右键摘取发光浆果时获得夜视，冷却 24 秒。'
+max-level: 3
+rarity: common
+targets: [LEATHER_CHESTPLATE, CHAINMAIL_CHESTPLATE, GOLDEN_CHESTPLATE, IRON_CHESTPLATE, DIAMOND_CHESTPLATE, NETHERITE_CHESTPLATE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [berry_pick]
+    effect: night_vision
+    target: self
+    duration: "220 + 60 * %level%"
+    amplifier: 0
+    cooldown: 24
+    cooldown-scope: player
+    conditions:
+      - id: block-type
+        blocks: [CAVE_VINES, CAVE_VINES_PLANT]
+      - id: sneaking
+        value: true

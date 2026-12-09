@@ -60,7 +60,11 @@ public final class ItemDisplay {
             lore.subList(blockIndex, blockIndex + storedLines.size()).clear();
         }
 
-        List<Component> block = buildBlock(plugin, config, enchants);
+        // Unknown keys stay in storage for migration, but do not affect presentation.
+        Map<String, Integer> visibleEnchants = enchants.entrySet().stream()
+                .filter(entry -> plugin.enchants().get(entry.getKey()) != null)
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        List<Component> block = buildBlock(plugin, config, visibleEnchants);
         String joined = block.stream().map(Text::plain).collect(Collectors.joining("\n"));
 
         boolean changed = false;
@@ -90,7 +94,7 @@ public final class ItemDisplay {
             changed = true;
         }
 
-        if (renderGlint(meta, container, config, enchants)) {
+        if (renderGlint(meta, container, config, visibleEnchants)) {
             changed = true;
         }
         return changed;

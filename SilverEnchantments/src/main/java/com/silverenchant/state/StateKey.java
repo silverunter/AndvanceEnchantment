@@ -17,7 +17,15 @@ import java.util.UUID;
  * <p>附魔 ID 与状态名在构造时统一成小写，避免配置里大小写不一致导致同一状态被拆成两条。
  * 该对象不可变，可直接作为 {@link java.util.concurrent.ConcurrentHashMap} 的键。</p>
  */
-public record StateKey(String enchant, String name, Scope scope, UUID owner, UUID target, UUID item) {
+public record StateKey(String enchant, String name, Scope scope, UUID owner, UUID target, UUID item, UUID partition) {
+
+    public StateKey(String enchant, String name, Scope scope, UUID owner, UUID target, UUID item) {
+        this(enchant, name, scope, owner, target, item, null);
+    }
+
+    public StateKey inPartition(UUID id) {
+        return id == null ? this : new StateKey(enchant, name, scope, owner, target, item, id);
+    }
 
     public StateKey {
         if (enchant == null || name == null || scope == null

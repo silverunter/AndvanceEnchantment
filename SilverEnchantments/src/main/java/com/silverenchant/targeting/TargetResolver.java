@@ -94,7 +94,7 @@ public final class TargetResolver {
                     living.equals(player),
                     !living.isDead() && living.isValid(),
                     living instanceof Player other && other.getGameMode() == GameMode.SPECTATOR,
-                    !spec.lineOfSight() || player.hasLineOfSight(living));
+                    !spec.lineOfSight() || hasLoadedLineOfSight(world, player, living));
             pool.add(candidate);
             byId.put(candidate.id(), living);
         }
@@ -119,6 +119,25 @@ public final class TargetResolver {
     }
 
     /** 同一条计分板队伍算友方；没有队伍的一律算敌方。 */
+    private static boolean hasLoadedLineOfSight(World world, Player viewer, LivingEntity target) {
+        if (!viewer.getWorld().equals(world) || !target.getWorld().equals(world)) return false;
+        if (viewer.equals(target)) return true;
+        Location start = viewer.getEyeLocation();
+        Location end = target.getEyeLocation();
+        // Match the native visibility distance bound before checking the conservative chunk rectangle.
+        if (start.distanceSquared(end) > 128.0 * 128.0) return false;
+        int minX = Math.min(start.getBlockX(), end.getBlockX()) >> 4;
+        int maxX = Math.max(start.getBlockX(), end.getBlockX()) >> 4;
+        int minZ = Math.min(start.getBlockZ(), end.getBlockZ()) >> 4;
+        int maxZ = Math.max(start.getBlockZ(), end.getBlockZ()) >> 4;
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                if (!world.isChunkLoaded(x, z)) return false;
+            }
+        }
+        return viewer.hasLineOfSight(target);
+    }
+
     private static boolean isAlly(Player player, Entity entity) {
         if (entity.equals(player)) {
             return true;

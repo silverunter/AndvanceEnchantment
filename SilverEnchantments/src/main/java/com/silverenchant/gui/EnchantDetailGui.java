@@ -4,6 +4,7 @@ import com.silverenchant.text.Layout;
 import com.silverenchant.SilverEnchantments;
 import com.silverenchant.enchant.EnchantDefinition;
 import com.silverenchant.enchant.EnchantTargets;
+import com.silverenchant.enchant.EnchantSearch;
 import com.silverenchant.text.Text;
 import com.silverenchant.util.RomanNumerals;
 import org.bukkit.Material;
@@ -24,10 +25,17 @@ public final class EnchantDetailGui extends Gui {
     private final EnchantDefinition definition;
     private final EnchantBrowserGui.Category category;
     private final int page;
+    private final EnchantSearch search;
 
     public EnchantDetailGui(SilverEnchantments plugin, Player player, EnchantDefinition definition,
                             EnchantBrowserGui.Category category, int page) {
+        this(plugin, player, definition, category, page, EnchantSearch.query(""));
+    }
+
+    public EnchantDetailGui(SilverEnchantments plugin, Player player, EnchantDefinition definition,
+                            EnchantBrowserGui.Category category, int page, EnchantSearch search) {
         super(plugin, player);
+        this.search = java.util.Objects.requireNonNull(search);
         this.definition = definition;
         this.category = category;
         this.page = page;
@@ -61,7 +69,7 @@ public final class EnchantDetailGui extends Gui {
         set(0, button(Material.ARROW, "<gray>◀ 返回百科", List.of(
                 Layout.line("返回", "<white>" + category.label() + " · 第 " + page + " 页"),
                 Layout.hint("点击返回列表")
-        )), event -> new EnchantBrowserGui(plugin, player, category, page).open());
+        )), event -> new EnchantBrowserGui(plugin, player, category, page, search).open());
 
         set(8, button(Material.BARRIER, "<red>关闭", List.of(
                 Layout.hint("关闭界面")
@@ -102,6 +110,7 @@ public final class EnchantDetailGui extends Gui {
         lore.add(Layout.line("最高等级", "<white>" + RomanNumerals.toRoman(definition.maxLevel())
                 + " <dark_gray>(" + definition.maxLevel() + ")"));
         lore.add(Layout.line("状态", definition.enabled() ? "<green>启用" : "<red>禁用"));
+        appendWorldRestriction(lore, definition.id());
         lore.add(Layout.line("效果", "<white>" + definition.effects().size() + " 个"));
         return item(Material.ENCHANTED_BOOK, definition.rarity().color() + definition.displayName(),
                 lore, true);

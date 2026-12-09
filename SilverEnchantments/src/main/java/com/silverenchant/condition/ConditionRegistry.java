@@ -55,6 +55,18 @@ public final class ConditionRegistry {
         register(new FireCondition());
         register(new YLevelCondition());
         register(new BlockTypeCondition());
+        register(new com.silverenchant.condition.impl.MatureCropCondition());
+        register(new com.silverenchant.condition.impl.ProjectileDamageCondition());
+        register(new com.silverenchant.condition.impl.ItemTypeCondition());
+        register(new com.silverenchant.condition.impl.FishMaterialCondition());
+        register(new com.silverenchant.condition.impl.ConsumeMaterialCondition());
+        register(new com.silverenchant.condition.impl.WaterBottleCondition());
+        register(new com.silverenchant.condition.impl.DrawForceCondition());
+        register(new com.silverenchant.condition.impl.ShotAmmoCondition());
+        register(new com.silverenchant.condition.impl.TargetDistanceCondition());
+        register(new com.silverenchant.condition.impl.EnvironmentCondition());
+        register(new com.silverenchant.condition.impl.BiomeCondition());
+        register(new com.silverenchant.condition.impl.StandingOnCondition());
         register(new StateCondition());
     }
 
@@ -64,12 +76,21 @@ public final class ConditionRegistry {
 
     public static EnchantCondition get(String id) {
         init();
-        return id == null ? null : CONDITIONS.get(id.toLowerCase(Locale.ROOT));
+        return lookup(id);
+    }
+
+    private static EnchantCondition lookup(String id) {
+        if (id == null) return null;
+        String key = id.toLowerCase(Locale.ROOT);
+        EnchantCondition builtin = CONDITIONS.get(key);
+        return builtin != null ? builtin : com.silverenchant.api.OwnedExtensions.condition(key);
     }
 
     public static Set<String> ids() {
         init();
-        return CONDITIONS.keySet();
+        var ids = new java.util.HashSet<>(CONDITIONS.keySet());
+        ids.addAll(com.silverenchant.api.OwnedExtensions.conditionIds());
+        return Set.copyOf(ids);
     }
 
     /**
@@ -81,34 +102,55 @@ public final class ConditionRegistry {
         }
         init();
         for (ConditionConfig config : conditions) {
-            EnchantCondition condition = CONDITIONS.get(config.id());
-            if (condition == null) {
-                Diagnostics.conditionBlocked(config.id());
-                if (WARNED.add(config.id())) {
-                    context.warn("未知条件: " + config.id());
-                }
-                return false;
-            }
-
-            boolean result;
-            try {
-                result = condition.test(context, new Args(config.args(), context));
-            } catch (RuntimeException exception) {
-                Diagnostics.conditionBlocked(config.id());
-                if (WARNED.add(config.id())) {
-                    context.warn("条件 " + config.id() + " 求值失败: " + exception.getMessage());
-                }
-                return false;
-            }
-
-            if (config.inverted()) {
-                result = !result;
-            }
-            if (!result) {
+            if (evaluate(config, context) != Result.PASS) {
                 Diagnostics.conditionBlocked(config.id());
                 return false;
             }
         }
         return true;
+    }
+
+    // A broken leaf is not a false proposition: NOT must never turn an error into PASS.
+    private enum Result { PASS, FAIL, INVALID }
+
+    private static Result evaluate(ConditionConfig config, EffectContext context) {
+        if (ConditionConfig.isGroup(config.id())) {
+            if (config.children().isEmpty()
+                    || ("not".equals(config.id()) && config.children().size() != 1)) {
+                return Result.INVALID;
+            }
+            for (ConditionConfig child : config.children()) {
+                Result result = evaluate(child, context);
+                if (result == Result.INVALID) return Result.INVALID;
+                if ("not".equals(config.id())) return result == Result.PASS ? Result.FAIL : Result.PASS;
+                if ("any".equals(config.id()) && result == Result.PASS) return Result.PASS;
+                if ("all".equals(config.id()) && result == Result.FAIL) return Result.FAIL;
+            }
+            return "all".equals(config.id()) ? Result.PASS : Result.FAIL;
+        }
+        EnchantCondition condition = lookup(config.id());
+        if (condition == null) {
+            Diagnostics.conditionBlocked(config.id());
+            if (WARNED.add(config.id())) {
+                context.warn("未知条件: " + config.id());
+            }
+            return Result.INVALID;
+        }
+
+        boolean result;
+        try {
+            result = condition.test(context, new Args(config.args(), context));
+        } catch (RuntimeException exception) {
+            Diagnostics.conditionBlocked(config.id());
+            if (WARNED.add(config.id())) {
+                context.warn("条件 " + config.id() + " 求值失败: " + exception.getMessage());
+            }
+            return Result.INVALID;
+        }
+
+        if (config.inverted()) {
+            result = !result;
+        }
+        return result ? Result.PASS : Result.FAIL;
     }
 }

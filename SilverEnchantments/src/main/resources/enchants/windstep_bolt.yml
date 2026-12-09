@@ -1,0 +1,24 @@
+id: windstep_bolt
+display-name: '<aqua>风压箭</aqua>'
+description:
+  - '<gray>弓箭命中生物时额外推开目标，冷却 8 秒。'
+max-level: 3
+rarity: common
+targets: [BOW, CROSSBOW]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: knockback
+    triggers: [projectile_hit]
+    target: victim
+    strength: "0.14 * %level%"
+    vertical: "0.06 + 0.02 * %level%"
+    cooldown: 8
+    cooldown-scope: player

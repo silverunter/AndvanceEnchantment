@@ -1,0 +1,43 @@
+id: pearl_guard
+display-name: '<gold>落珠护势</gold>'
+description:
+  - '<gray>同世界珍珠传送后四秒内，减免下一次敌对攻击的少量伤害；冷却 18 秒。'
+max-level: 3
+rarity: common
+targets: [LEATHER_LEGGINGS, CHAINMAIL_LEGGINGS, GOLDEN_LEGGINGS, IRON_LEGGINGS, DIAMOND_LEGGINGS, NETHERITE_LEGGINGS]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: state_set
+    triggers: [pearl_arrival]
+    scope: player
+    key: pearl_guard_charge
+    value: 1
+    duration: 4
+    cooldown: 18
+    cooldown-scope: player
+  - id: absorb
+    triggers: [take_damage]
+    amount: "0.75 * %level%"
+    max-percent: 0.35
+    conditions:
+      - id: state
+        scope: player
+        key: pearl_guard_charge
+        min: 1
+  - id: state_clear
+    triggers: [take_damage]
+    scope: player
+    key: pearl_guard_charge
+    conditions:
+      - id: state
+        scope: player
+        key: pearl_guard_charge
+        min: 1

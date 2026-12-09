@@ -1,0 +1,20 @@
+id: runner_efficiency
+display-name: '<green>省力行军</green>'
+description:
+  - '<gray>持续奔跑的基础饥饿消耗每级减少 6%，不影响跳跃、战斗或回血消耗。'
+max-level: 3
+rarity: common
+targets: [CHAINMAIL_BOOTS, GOLDEN_BOOTS, IRON_BOOTS, DIAMOND_BOOTS, NETHERITE_BOOTS]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: sprint_exhaustion
+    triggers: [sprint_exhaust]
+    multiplier: "1 - 0.06 * %level%"

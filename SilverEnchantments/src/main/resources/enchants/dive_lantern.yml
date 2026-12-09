@@ -1,0 +1,25 @@
+id: dive_lantern
+display-name: '<aqua>潜水照明</aqua>'
+description:
+  - '<gray>从普通移动切换成游泳姿态时获得夜视，冷却 25 秒。'
+max-level: 3
+rarity: common
+targets: [LEATHER_HELMET, CHAINMAIL_HELMET, GOLDEN_HELMET, IRON_HELMET, DIAMOND_HELMET, NETHERITE_HELMET, TURTLE_HELMET]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [swim_start]
+    effect: night_vision
+    target: self
+    duration: "260 + 60 * %level%"
+    amplifier: 0
+    cooldown: 25
+    cooldown-scope: player

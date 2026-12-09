@@ -66,8 +66,21 @@ public final class EnchantDefinition {
     private final Acquisition acquisition;
     private final List<EffectConfig> effects;
     private final List<ConditionConfig> conditions;
+    private final ResonanceConfig resonance;
+    private final Set<String> optionalEffects;
+    private final Set<String> optionalConditions;
+    private final Set<String> externalTriggers;
     private final Set<Trigger> triggers;
     private final String sourceFile;
+
+    public boolean hasOptionalExtensions() { return !optionalEffects.isEmpty() || !optionalConditions.isEmpty() || !externalTriggers.isEmpty(); }
+
+    /** Missing optional plugins make this entire definition inert rather than running half a sequence. */
+    public boolean optionalExtensionsAvailable() {
+        for (String id : optionalEffects) if (com.silverenchant.api.OwnedExtensions.effect(id) == null) return false;
+        for (String id : optionalConditions) if (com.silverenchant.api.OwnedExtensions.condition(id) == null) return false;
+        return true;
+    }
 
     private final String displayNamePlain;
 
@@ -96,6 +109,25 @@ public final class EnchantDefinition {
         this.acquisition = builder.acquisition;
         this.effects = List.copyOf(builder.effects);
         this.conditions = List.copyOf(builder.conditions);
+        this.resonance = builder.resonance;
+        var externalEffects = new java.util.HashSet<String>();
+        var externalConditions = new java.util.HashSet<String>();
+        java.util.function.Predicate<ConditionConfig> collect = leaf -> {
+            if (leaf.id().indexOf(':') >= 0) externalConditions.add(leaf.id());
+            return false; // visit all leaves
+        };
+        var actions = new java.util.ArrayList<>(effects);
+        if (resonance != null && resonance.effect() != null) actions.add(resonance.effect());
+        conditions.forEach(condition -> condition.anyMatching(collect));
+        for (EffectConfig effect : actions) {
+            if (effect.id().indexOf(':') >= 0) externalEffects.add(effect.id());
+            effect.conditions().forEach(condition -> condition.anyMatching(collect));
+        }
+        var customIds = new java.util.HashSet<String>();
+        effects.forEach(effect -> customIds.addAll(effect.externalTriggers()));
+        this.externalTriggers = Set.copyOf(customIds);
+        this.optionalEffects = Set.copyOf(externalEffects);
+        this.optionalConditions = Set.copyOf(externalConditions);
         EnumSet<Trigger> collected = EnumSet.noneOf(Trigger.class);
         for (EffectConfig effect : builder.effects) {
             collected.addAll(effect.triggers());
@@ -183,6 +215,8 @@ public final class EnchantDefinition {
         return conditions;
     }
 
+    public ResonanceConfig resonance() { return resonance; }
+
     public Set<Trigger> triggers() {
         return triggers;
     }
@@ -198,6 +232,8 @@ public final class EnchantDefinition {
     public boolean applicableTo(org.bukkit.Material material) {
         return targets.contains(material);
     }
+
+    public boolean hasExternalTrigger(String id) { return externalTriggers.contains(id); }
 
     public boolean hasTrigger(Trigger trigger) {
         return triggers.contains(trigger);
@@ -437,6 +473,7 @@ public final class EnchantDefinition {
         private Acquisition acquisition = Acquisition.defaults();
         private List<EffectConfig> effects = List.of();
         private List<ConditionConfig> conditions = List.of();
+        private ResonanceConfig resonance;
         private String sourceFile = "";
 
         private Builder(String id) {
@@ -501,6 +538,11 @@ public final class EnchantDefinition {
 
         public Builder conditions(List<ConditionConfig> value) {
             this.conditions = value == null ? List.of() : value;
+            return this;
+        }
+
+        public Builder resonance(ResonanceConfig value) {
+            this.resonance = value;
             return this;
         }
 

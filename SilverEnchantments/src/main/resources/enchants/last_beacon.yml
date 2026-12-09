@@ -1,0 +1,31 @@
+id: last_beacon
+display-name: '<gold>复生援光</gold>'
+description:
+  - '<gray>实际触发不死图腾时，给六格内视线最近的同队玩家短暂抗性，不包括自己。'
+max-level: 3
+rarity: common
+targets: [LEATHER_CHESTPLATE, CHAINMAIL_CHESTPLATE, GOLDEN_CHESTPLATE, IRON_CHESTPLATE, DIAMOND_CHESTPLATE, NETHERITE_CHESTPLATE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [totem_revive]
+    effect: resistance
+    target: nearest
+    faction: ally
+    types: [PLAYER]
+    radius: 6
+    limit: 1
+    include-self: false
+    line-of-sight: true
+    duration: "20 + 20 * %level%"
+    amplifier: 0
+    cooldown: 60
+    cooldown-scope: player

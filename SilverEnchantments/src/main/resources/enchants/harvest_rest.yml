@@ -1,0 +1,30 @@
+id: harvest_rest
+display-name: '<green>丰收休整</green>'
+description:
+  - '<gray>潜行收割成熟谷物时回复生命，冷却 18 秒。'
+max-level: 3
+rarity: common
+targets: [WOODEN_HOE, STONE_HOE, GOLDEN_HOE, IRON_HOE, DIAMOND_HOE, NETHERITE_HOE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: heal
+    triggers: [block_break]
+    amount: "0.5 * %level%"
+    cooldown: 18
+    cooldown-scope: player
+    conditions:
+      - id: block-type
+        blocks: [WHEAT, CARROTS, POTATOES, BEETROOTS]
+      - id: mature-crop
+      - id: sneaking
+        value: true
+      - id: health
+        below: 100

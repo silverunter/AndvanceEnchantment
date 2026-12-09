@@ -1,0 +1,47 @@
+id: pinpoint_switch
+display-name: '<yellow>换锋标记</yellow>'
+description:
+  - '<gray>箭命中时需持有附魔弓或弩才能标记；五秒内用带同附魔的剑击中目标可消耗标记，追加伤害。'
+max-level: 3
+rarity: common
+targets: [BOW, CROSSBOW, WOODEN_SWORD, STONE_SWORD, GOLDEN_SWORD, IRON_SWORD, DIAMOND_SWORD, NETHERITE_SWORD]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: state_set
+    triggers: [projectile_hit]
+    scope: pair
+    key: pinpoint_switch_mark
+    value: 1
+    duration: 5
+    conditions:
+      - id: item-type
+        materials: [BOW, CROSSBOW]
+  - id: damage_add
+    triggers: [melee_attack]
+    amount: "0.5 + 0.5 * %level%"
+    conditions:
+      - id: item-type
+        materials: [WOODEN_SWORD, STONE_SWORD, GOLDEN_SWORD, IRON_SWORD, DIAMOND_SWORD, NETHERITE_SWORD]
+      - id: state
+        scope: pair
+        key: pinpoint_switch_mark
+        min: 1
+  - id: state_clear
+    triggers: [melee_attack]
+    scope: pair
+    key: pinpoint_switch_mark
+    conditions:
+      - id: item-type
+        materials: [WOODEN_SWORD, STONE_SWORD, GOLDEN_SWORD, IRON_SWORD, DIAMOND_SWORD, NETHERITE_SWORD]
+      - id: state
+        scope: pair
+        key: pinpoint_switch_mark
+        min: 1

@@ -1,0 +1,29 @@
+id: missile_retort
+display-name: '<yellow>逆矢迟滞</yellow>'
+description:
+  - '<gray>潜行中受到弹射物伤害时，短暂减缓射手，冷却 16 秒。'
+max-level: 3
+rarity: common
+targets: [LEATHER_CHESTPLATE, CHAINMAIL_CHESTPLATE, GOLDEN_CHESTPLATE, IRON_CHESTPLATE, DIAMOND_CHESTPLATE, NETHERITE_CHESTPLATE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [take_damage]
+    effect: slowness
+    target: attacker
+    duration: "20 + 20 * %level%"
+    amplifier: 0
+    cooldown: 16
+    cooldown-scope: player
+    conditions:
+      - id: projectile-damage
+      - id: sneaking
+        value: true

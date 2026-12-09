@@ -1,0 +1,20 @@
+id: shield_temper
+display-name: '<gold>复位簧片</gold>'
+description:
+  - '<gray>使用盾时被破盾，每级少等 8 刻；本附魔不会把冷却降到低于 40 刻。'
+max-level: 3
+rarity: common
+targets: [SHIELD]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: shield_disable_reduce
+    triggers: [shield_disable]
+    ticks: "8 * %level%"

@@ -1,0 +1,27 @@
+id: rush_vault
+display-name: '<gold>冲刺跃击</gold>'
+description:
+  - '<gray>冲刺时近战击中生物，沿视线方向向前跃进，冷却 12 秒。'
+max-level: 3
+rarity: common
+targets: [WOODEN_AXE, STONE_AXE, GOLDEN_AXE, IRON_AXE, DIAMOND_AXE, NETHERITE_AXE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: knockback
+    triggers: [melee_attack]
+    target: self
+    strength: "0.10 + 0.06 * %level%"
+    vertical: 0.18
+    cooldown: 12
+    cooldown-scope: player
+    conditions:
+      - id: sprinting
+        value: true

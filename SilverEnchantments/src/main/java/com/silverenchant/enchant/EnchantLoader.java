@@ -18,6 +18,12 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.StringReader;
+import java.nio.file.Files;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.nodes.MappingNode;
+import org.yaml.snakeyaml.nodes.ScalarNode;
+import org.yaml.snakeyaml.nodes.Tag;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -40,7 +46,7 @@ public final class EnchantLoader {
     private static final Pattern ID_PATTERN = Pattern.compile("[a-z0-9_-]{1,48}");
     private static final Pattern VARIABLE_PATTERN = Pattern.compile("[a-z0-9_]{1,48}");
     private static final Set<String> EFFECT_META_KEYS =
-            Set.of("id", "triggers", "conditions", "cooldown", "cooldown-scope");
+            Set.of("id", "triggers", "conditions", "cooldown", "cooldown-scope", "delay-ticks");
     private static final Set<String> CONDITION_META_KEYS = Set.of("id", "invert");
 
     /** 1.21.4 原版附魔键名，用于判定 conflicts 里的原版条目是否拼写正确。 */
@@ -81,10 +87,6 @@ public final class EnchantLoader {
      */
     public LoadResult read(File directory, Map<String, Rarity> rarities, Rarity fallback) {
         List<Issue> issues = new ArrayList<>();
-        Map<String, EnchantDefinition> byId = new LinkedHashMap<>();
-        Map<String, String> aliases = new LinkedHashMap<>();
-        Map<String, String> idToFile = new LinkedHashMap<>();
-
         if (directory == null) {
             issues.add(Issue.error("enchants", null, "无法定位 enchants 目录"));
             return new LoadResult(EnchantSnapshot.empty(), new ValidationReport(issues));
@@ -94,19 +96,138 @@ public final class EnchantLoader {
             return new LoadResult(EnchantSnapshot.empty(), new ValidationReport(issues));
         }
 
+        File html = htmlFile(directory);
+        if (html != null && HtmlConfig.exists(html.toPath())) {
+            try {
+                Map<String, String> entries = HtmlConfig.read(html.toPath(), "silver-enchantments");
+                if (entries != null) {
+                    List<File> sources = entries.keySet().stream().sorted().map(name -> new File(directory, name)).toList();
+                    return readFiles(directory, sources, null, null, null, rarities, fallback, issues, entries);
+                }
+            } catch (IOException exception) {
+                issues.add(Issue.error("enchantments.html", null, exception.getMessage()));
+                return new LoadResult(EnchantSnapshot.empty(), new ValidationReport(issues));
+            }
+        }
         List<File> files = new ArrayList<>();
         collectFiles(directory, files);
         files.sort(Comparator.comparing(file -> relative(directory, file), String.CASE_INSENSITIVE_ORDER));
 
+        return readFiles(directory, files, null, null, null, rarities, fallback, issues);
+    }
+
+    static File htmlFile(File directory) {
+        return directory == null || directory.getParentFile() == null ? null
+                : new File(directory.getParentFile(), "enchantments.html");
+    }
+
+    static boolean htmlConfigured(File directory) {
+        File html = htmlFile(directory);
+        return html != null && HtmlConfig.active(html.toPath());
+    }
+
+    static boolean isTransferName(String name) {
+        return name != null && name.matches("[a-z0-9_-]{1,48}\\.yml");
+    }
+
+    static final long MAX_TRANSFER_BYTES = 128 * 1024L;
+
+    /** Preview an additive import against on-disk definitions, with no writes or live commit. */
+    LoadResult previewImport(File directory, File inbox, String name, Map<String, Rarity> rarities, Rarity fallback) {
+        List<Issue> issues = new ArrayList<>();
+        if (htmlConfigured(directory)) {
+            issues.add(Issue.error("enchantments.html", null, "Import definitions in the active HTML configuration editor"));
+            return new LoadResult(EnchantSnapshot.empty(), new ValidationReport(issues));
+        }
+        if (!isTransferName(name)) {
+            issues.add(Issue.error("imports", null, "Use a simple lowercase filename such as example.yml"));
+            return new LoadResult(EnchantSnapshot.empty(), new ValidationReport(issues));
+        }
+        var noFollow = java.nio.file.LinkOption.NOFOLLOW_LINKS;
+        if (!Files.isDirectory(inbox.toPath(), noFollow) || !Files.isDirectory(directory.toPath(), noFollow)) {
+            issues.add(Issue.error("imports", null, "Both imports/ and enchants/ must already exist as directories"));
+            return new LoadResult(EnchantSnapshot.empty(), new ValidationReport(issues));
+        }
+        File candidate = new File(inbox, name);
+        try {
+            if (!Files.isRegularFile(candidate.toPath(), noFollow)
+                    || !candidate.toPath().toRealPath().getParent().equals(inbox.toPath().toRealPath())
+                    || Files.size(candidate.toPath()) > MAX_TRANSFER_BYTES) {
+                issues.add(Issue.error("imports/" + name, null, "Expected a regular YAML file no larger than 128 KiB"));
+                return new LoadResult(EnchantSnapshot.empty(), new ValidationReport(issues));
+            }
+            List<File> files = new ArrayList<>();
+            try (var paths = Files.walk(directory.toPath())) {
+                for (var path : paths.toList()) {
+                    if (Files.isSymbolicLink(path)) {
+                        issues.add(Issue.error("enchants", null, "Preview does not support linked enchant files or directories"));
+                    } else if (Files.isRegularFile(path, noFollow)
+                            && path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".yml")) {
+                        files.add(path.toFile());
+                    }
+                }
+            }
+            files.sort(Comparator.comparing(file -> relative(directory, file), String.CASE_INSENSITIVE_ORDER));
+            if (files.stream().anyMatch(file -> relative(directory, file).equalsIgnoreCase(name))) {
+                issues.add(Issue.error("imports/" + name, null, "A root enchant file with this name already exists"));
+                return new LoadResult(EnchantSnapshot.empty(), new ValidationReport(issues));
+            }
+            files.add(candidate);
+            return readFiles(directory, files, candidate, null, null, rarities, fallback, issues);
+        } catch (IOException | java.io.UncheckedIOException exception) {
+            issues.add(Issue.error("imports/" + name, null, "Could not read the preview inputs"));
+            return new LoadResult(EnchantSnapshot.empty(), new ValidationReport(issues));
+        }
+    }
+
+    /** Validate the original bytes in their current on-disk configuration context. */
+    ValidationReport validateExport(File directory, File source, String input, Map<String, Rarity> rarities, Rarity fallback) {
+        List<Issue> issues = new ArrayList<>();
+        List<File> files = new ArrayList<>();
+        try (var paths = Files.walk(directory.toPath())) {
+            for (var path : paths.toList()) {
+                if (Files.isSymbolicLink(path)) {
+                    issues.add(Issue.error("enchants", null, "Export does not support linked enchant files or directories"));
+                } else if (Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                        && path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".yml")) {
+                    if (!path.toRealPath().startsWith(directory.toPath().toRealPath())) {
+                        issues.add(Issue.error("enchants", null, "An enchant file resolves outside enchants/"));
+                    } else {
+                        files.add(path.toFile());
+                    }
+                }
+            }
+        } catch (IOException | java.io.UncheckedIOException exception) {
+            issues.add(Issue.error("enchants", null, "Could not read the export validation inputs"));
+        }
+        if (!files.contains(source)) {
+            issues.add(Issue.error("enchants/" + source.getName(), null, "Export source is not an active root enchant file"));
+        }
+        if (!issues.isEmpty()) return new ValidationReport(issues);
+        files.sort(Comparator.comparing(file -> relative(directory, file), String.CASE_INSENSITIVE_ORDER));
+        return readFiles(directory, files, null, source, input, rarities, fallback, issues).report();
+    }
+
+    private LoadResult readFiles(File directory, List<File> files, File candidate, File capturedSource,
+                                 String capturedInput, Map<String, Rarity> rarities, Rarity fallback, List<Issue> issues) {
+        return readFiles(directory, files, candidate, capturedSource, capturedInput, rarities, fallback, issues, Map.of());
+    }
+
+    private LoadResult readFiles(File directory, List<File> files, File candidate, File capturedSource,
+                                 String capturedInput, Map<String, Rarity> rarities, Rarity fallback, List<Issue> issues,
+                                 Map<String, String> htmlSources) {
+        Map<String, EnchantDefinition> byId = new LinkedHashMap<>();
+        Map<String, String> aliases = new LinkedHashMap<>();
+        Map<String, String> idToFile = new LinkedHashMap<>();
         if (files.isEmpty()) {
             issues.add(Issue.warning("enchants", null, "目录中没有找到任何 .yml 配置"));
         }
 
         for (File file : files) {
-            String rel = relative(directory, file);
+            String rel = !htmlSources.isEmpty() ? "enchantments.html/" + file.getName() : file.equals(candidate) ? "imports/" + file.getName() : relative(directory, file);
             ParsedFile parsed;
             try {
-                parsed = parseFile(file, rel, rarities, fallback, issues);
+                parsed = parseFile(file, rel, rarities, fallback, issues, file.equals(capturedSource) ? capturedInput : htmlSources.get(file.getName()));
             } catch (RuntimeException exception) {
                 unexpected.accept(exception);
                 issues.add(Issue.error(rel, null, "解析过程中抛出异常: " + describe(exception)));
@@ -139,6 +260,7 @@ public final class EnchantLoader {
 
         validateAliasCollisions(byId, aliases, idToFile, issues);
         validateConflicts(byId, aliases, issues);
+        validateResonanceReferences(byId, aliases, idToFile, issues);
 
         return new LoadResult(new EnchantSnapshot(byId, aliases), new ValidationReport(issues));
     }
@@ -148,8 +270,8 @@ public final class EnchantLoader {
     // ------------------------------------------------------------------
 
     private ParsedFile parseFile(File file, String rel, Map<String, Rarity> rarities, Rarity fallback,
-                                 List<Issue> issues) {
-        YamlConfiguration yaml = readYaml(file, rel, issues);
+                                 List<Issue> issues, String capturedInput) {
+        YamlConfiguration yaml = readYaml(file, rel, issues, capturedInput);
         if (yaml == null) {
             return null;
         }
@@ -188,6 +310,10 @@ public final class EnchantLoader {
         Map<String, String> placeholders = readPlaceholders(yaml, rel, issues);
         List<EffectConfig> effects = readEffects(yaml, rel, issues);
         List<ConditionConfig> conditions = readConditions(yaml.get("conditions"), "conditions", rel, issues);
+        if (effects.stream().anyMatch(effect -> !effect.externalTriggers().isEmpty() || effect.triggers().stream().anyMatch(Trigger::hasNoNativeEvent))
+                && conditions.stream().anyMatch(c -> c.containsAny(EVENT_CONDITIONS))) {
+            issues.add(Issue.error(rel, "conditions", "External and eventless triggers do not have a native Minecraft event"));
+        }
         EnchantDefinition.Acquisition acquisition = readAcquisition(
                 yaml.getConfigurationSection("acquisition"), rarity, maxLevel, rel, issues);
 
@@ -206,6 +332,7 @@ public final class EnchantLoader {
                     .acquisition(acquisition)
                     .effects(effects)
                     .conditions(conditions)
+                    .resonance(readResonance(yaml, rel, issues))
                     .sourceFile(rel)
                     .build();
         } catch (RuntimeException exception) {
@@ -227,12 +354,103 @@ public final class EnchantLoader {
         return new ParsedFile(definition, readAliases(yaml, rel, issues));
     }
 
-    private YamlConfiguration readYaml(File file, String rel, List<Issue> issues) {
+    /** R9 accepts only bounded damage on the original melee event; no lasting effect. */
+    private ResonanceConfig readResonance(YamlConfiguration yaml, String rel, List<Issue> issues) {
+        if (!yaml.contains("resonance")) return null;
+        ConfigurationSection section = yaml.getConfigurationSection("resonance");
+        if (section == null) {
+            issues.add(Issue.error(rel, "resonance", "resonance must be a mapping"));
+            return null;
+        }
+        for (String key : section.getKeys(false)) {
+            if (!Set.of("enabled", "requirements", "effect").contains(key))
+                issues.add(Issue.error(rel, "resonance." + key, "unknown resonance field"));
+        }
+        Object rawEnabled = section.get("enabled");
+        if (rawEnabled != null && !(rawEnabled instanceof Boolean))
+            issues.add(Issue.error(rel, "resonance.enabled", "enabled must be a boolean"));
+        boolean enabled = Boolean.TRUE.equals(rawEnabled);
+        Object rawRequirements = section.get("requirements");
+        List<ResonanceConfig.Requirement> requirements = new ArrayList<>();
+        if (!(rawRequirements instanceof List<?> list) || list.size() != 2) {
+            issues.add(Issue.error(rel, "resonance.requirements", "exactly two requirements are required"));
+        } else {
+            for (int i = 0; i < list.size(); i++) {
+                String path = "resonance.requirements[" + i + "]";
+                if (!(list.get(i) instanceof Map<?, ?> map)) {
+                    issues.add(Issue.error(rel, path, "requirement must be a mapping"));
+                    continue;
+                }
+                if (map.size() != 2 || !map.containsKey("id") || !map.containsKey("level"))
+                    issues.add(Issue.error(rel, path, "requirement must contain only id and level"));
+                Object rawId = map.get("id"), rawLevel = map.get("level");
+                String id = rawId instanceof String s ? s.trim().toLowerCase(Locale.ROOT) : "";
+                if (!ID_PATTERN.matcher(id).matches() || !(rawLevel instanceof Integer level) || level < 1 || level > 255) {
+                    issues.add(Issue.error(rel, path, "invalid id or level (1-255)"));
+                    continue;
+                }
+                requirements.add(new ResonanceConfig.Requirement(id, (Integer) rawLevel));
+            }
+        }
+        Object rawEffect = section.get("effect");
+        EffectConfig effect = null;
+        if (rawEffect instanceof ConfigurationSection effectSection) rawEffect = effectSection.getValues(false);
+        if (rawEffect instanceof Map<?, ?> map) effect = readEffect(map, "resonance.effect", rel, issues);
+        else issues.add(Issue.error(rel, "resonance.effect", "effect must be a mapping"));
+        if (effect != null) {
+            Map<String, Object> args = effect.args();
+            Object amount = args.get("amount");
+            if (!effect.id().equals("damage_add") || !effect.externalTriggers().isEmpty() || (effect.triggers().size() != 1 || !Set.of(Trigger.MELEE_ATTACK, Trigger.PROJECTILE_HIT).contains(effect.triggers().getFirst()))
+                    || !effect.conditions().isEmpty() || effect.hasCooldown() || effect.delayTicks() != 0
+                    || !(amount instanceof Number number) || !Double.isFinite(number.doubleValue())
+                    || number.doubleValue() <= 0 || number.doubleValue() > 4
+                    || !args.keySet().equals(Set.of("amount"))) {
+                issues.add(Issue.error(rel, "resonance.effect", "only immediate damage_add with one trigger (melee_attack or projectile_hit) and numeric amount (0,4] is supported"));
+            }
+        }
+        return new ResonanceConfig(enabled, requirements, effect);
+    }
+
+    private void validateResonanceReferences(Map<String, EnchantDefinition> definitions, Map<String, String> aliases,
+                                             Map<String, String> files, List<Issue> issues) {
+        for (EnchantDefinition definition : definitions.values()) {
+            ResonanceConfig resonance = definition.resonance();
+            if (resonance == null) continue;
+            Set<String> unique = new java.util.HashSet<>();
+            for (int i = 0; i < resonance.requirements().size(); i++) {
+                var requirement = resonance.requirements().get(i);
+                String canonical = aliases.getOrDefault(requirement.id(), requirement.id());
+                EnchantDefinition target = definitions.get(canonical);
+                String path = "resonance.requirements[" + i + "]";
+                if (target == null) issues.add(Issue.error(files.get(definition.id()), path + ".id", "unknown enchant: " + requirement.id()));
+                else if (requirement.level() > target.maxLevel()) issues.add(Issue.error(files.get(definition.id()), path + ".level", "level exceeds enchant maximum"));
+                if (!unique.add(canonical)) issues.add(Issue.error(files.get(definition.id()), path + ".id", "requirements must refer to different enchants"));
+            }
+        }
+    }
+
+    private YamlConfiguration readYaml(File file, String rel, List<Issue> issues, String capturedInput) {
         YamlConfiguration yaml = new YamlConfiguration();
         try {
-            yaml.load(file);
+            String input = capturedInput == null ? Files.readString(file.toPath()) : capturedInput;
+            // Bukkit drops explicit YAML nulls. Inspect the original top-level node to
+            // distinguish a missing version (legacy v1) from an invalid null value.
+            if (new Yaml().compose(new StringReader(input)) instanceof MappingNode root) {
+                int versions = 0;
+                for (var entry : root.getValue()) {
+                    if (entry.getKeyNode() instanceof ScalarNode key
+                            && Tag.STR.equals(key.getTag()) && "schema-version".equals(key.getValue())) {
+                        if (++versions > 1 || !(entry.getValueNode() instanceof ScalarNode value)
+                                || !Tag.INT.equals(value.getTag()) || !"1".equals(value.getValue())) {
+                            issues.add(Issue.error(rel, "schema-version", "must be specified once as the integer 1"));
+                            return null;
+                        }
+                    }
+                }
+            }
+            yaml.loadFromString(input);
             return yaml;
-        } catch (InvalidConfigurationException exception) {
+        } catch (InvalidConfigurationException | org.yaml.snakeyaml.error.YAMLException exception) {
             issues.add(Issue.error(rel, null, "YAML 语法错误: " + firstLine(exception.getMessage())));
             return null;
         } catch (IOException exception) {
@@ -360,6 +578,25 @@ public final class EnchantLoader {
                 effects.add(effect);
             }
         }
+        int totalDelay = 0;
+        boolean delayed = false;
+        Set<String> eventEffects = Set.of("damage_multiplier", "damage_add", "damage_reduction", "absorb", "life_steal", "xp", "drop_multiplier", "durability", "repair_item", "harvest_bonus", "harvest_gather", "mend_efficiency", "food_bonus", "shot_velocity", "natural_heal_bonus", "sprint_exhaustion", "shield_disable_reduce", "rewind_damage");
+        for (int i = 0; i < effects.size(); i++) {
+            EffectConfig effect = effects.get(i);
+            totalDelay += effect.delayTicks();
+            if (effect.id().equals("rewind_damage") && !effect.triggers().equals(java.util.List.of(Trigger.TAKE_DAMAGE)))
+                issues.add(Issue.error(rel, "effects[" + i + "].triggers", "rewind_damage requires take_damage"));
+            delayed |= effect.delayTicks() > 0;
+            if (totalDelay > 200) issues.add(Issue.error(rel, "effects[" + i + "].delay-ticks", "total delay exceeds 200 ticks"));
+            if ((!effect.externalTriggers().isEmpty() || effect.triggers().stream().anyMatch(Trigger::hasNoNativeEvent)) && (eventEffects.contains(effect.id())
+                    || effect.conditions().stream().anyMatch(c -> c.containsAny(EVENT_CONDITIONS)))) {
+                issues.add(Issue.error(rel, "effects[" + i + "]", "External and eventless triggers do not have a native Minecraft event"));
+            }
+            if (delayed && eventEffects.contains(effect.id()))
+                issues.add(Issue.error(rel, "effects[" + i + "].id", "effect requires the original event after delay"));
+            if (delayed && effect.conditions().stream().anyMatch(c -> c.containsAny(EVENT_CONDITIONS)))
+                issues.add(Issue.error(rel, "effects[" + i + "].conditions", "condition requires the original event after delay"));
+        }
         return effects;
     }
 
@@ -370,20 +607,37 @@ public final class EnchantLoader {
             return null;
         }
         if (EffectRegistry.get(effectId) == null) {
-            issues.add(Issue.error(rel, path + ".id", "未知效果 '" + effectId + "'；可用: "
-                    + String.join(", ", new TreeSet<>(EffectRegistry.ids()))));
-            return null;
+            if (com.silverenchant.api.OwnedExtensions.isReference(effectId)) {
+                issues.add(Issue.warning(rel, path + ".id", "Optional effect unavailable: " + effectId + "; enchantment will be inactive"));
+            } else {
+                issues.add(Issue.error(rel, path + ".id", "未知效果 '" + effectId + "'；可用: "
+                        + String.join(", ", new TreeSet<>(EffectRegistry.ids()))));
+                return null;
+            }
         }
 
         List<Trigger> triggers = new ArrayList<>();
+        List<String> externalTriggers = new ArrayList<>();
         Object rawTriggers = raw.get("triggers");
         if (rawTriggers instanceof List<?> list) {
             for (Object element : list) {
-                Trigger trigger = Trigger.parse(String.valueOf(element));
+                String candidate = String.valueOf(element).trim();
+                if (com.silverenchant.api.OwnedExtensions.isReference(candidate)) {
+                    if (externalTriggers.contains(candidate)) {
+                        issues.add(Issue.warning(rel, path + ".triggers", "Duplicate trigger: " + candidate));
+                    } else {
+                        externalTriggers.add(candidate);
+                        if (!com.silverenchant.api.OwnedExtensions.hasTrigger(candidate)) {
+                            issues.add(Issue.warning(rel, path + ".triggers", "Optional trigger unavailable: " + candidate));
+                        }
+                    }
+                    continue;
+                }
+                Trigger trigger = Trigger.parse(candidate);
                 if (trigger == null) {
                     issues.add(Issue.error(rel, path + ".triggers", "未知触发器 '" + element
                             + "'；可用: melee_attack, projectile_hit, take_damage, kill_entity, "
-                            + "block_break, item_damage"));
+                            + "block_break, item_damage, fall_damage, fish_catch, drowning_damage, fire_damage, poison_damage, block_harvest, glide_start, glide_end, mend, food_restore, consume, riptide, bow_release, shear, swap_shield_in, totem_revive, wither_damage, world_entry, swim_start, block_place, natural_heal, sprint_exhaust, water_fill, berry_pick, freeze_damage, shield_disable, pearl_arrival, bed_rest, shield_break, sonic_damage, explosion_damage"));
                 } else if (triggers.contains(trigger)) {
                     issues.add(Issue.warning(rel, path + ".triggers", "触发器重复: " + trigger.id()));
                 } else {
@@ -436,11 +690,28 @@ public final class EnchantLoader {
             }
         }
 
+        int delayTicks = 0;
+        Object rawDelay = metaValue(raw, "delay-ticks");
+        if (rawDelay != null || raw.keySet().stream().anyMatch(key -> "delay-ticks".equalsIgnoreCase(String.valueOf(key)))) {
+            if (!(rawDelay instanceof Integer) || ((Integer) rawDelay) < 1 || ((Integer) rawDelay) > 200)
+                issues.add(Issue.error(rel, path + ".delay-ticks", "delay-ticks must be an integer from 1 to 200"));
+            else delayTicks = (Integer) rawDelay;
+        }
         return new EffectConfig(effectId, List.copyOf(triggers), conditions, Map.copyOf(args),
-                cooldown, cooldownScope);
+                cooldown, cooldownScope, delayTicks, externalTriggers);
     }
 
+    private static final Set<String> EVENT_CONDITIONS = Set.of("block-type", "mature-crop",
+            "projectile-damage", "fish-material", "consume-material", "water-bottle", "draw-force", "shot-ammo");
+    private static final int MAX_CONDITION_DEPTH = 8;
+    private static final int MAX_CONDITION_NODES = 128;
+
     private List<ConditionConfig> readConditions(Object raw, String path, String rel, List<Issue> issues) {
+        return readConditions(raw, path, rel, issues, 0, new int[1]);
+    }
+
+    private List<ConditionConfig> readConditions(Object raw, String path, String rel, List<Issue> issues,
+                                                 int depth, int[] nodes) {
         List<ConditionConfig> result = new ArrayList<>();
         if (raw == null) {
             return result;
@@ -453,9 +724,35 @@ public final class EnchantLoader {
         int index = 0;
         for (Object element : list) {
             String elementPath = path + "[" + index++ + "]";
+            if (++nodes[0] > MAX_CONDITION_NODES || depth >= MAX_CONDITION_DEPTH) {
+                issues.add(Issue.error(rel, elementPath, "condition tree exceeds depth 8 or 128 nodes"));
+                break;
+            }
+            if (element instanceof Map<?, ?> group) {
+                String operator = group.keySet().stream().filter(key -> key instanceof String id
+                        && ConditionConfig.isGroup(id)).map(String.class::cast).findFirst().orElse(null);
+                if (operator != null) {
+                    String groupPath = elementPath + "." + operator;
+                    if (group.size() != 1 || !(group.get(operator) instanceof List<?> children)
+                            || children.isEmpty() || ("not".equals(operator) && children.size() != 1)) {
+                        issues.add(Issue.error(rel, groupPath,
+                                "all/any need a nonempty list; not needs exactly one condition; no extra keys"));
+                        continue;
+                    }
+                    List<ConditionConfig> parsed = readConditions(children, groupPath, rel, issues, depth + 1, nodes);
+                    if (parsed.size() == children.size()) {
+                        result.add(new ConditionConfig(operator, false, Map.of(), parsed));
+                    }
+                    continue;
+                }
+            }
             if (element instanceof String text) {
                 String id = text.trim().toLowerCase(Locale.ROOT);
                 if (!checkConditionId(id, elementPath, rel, issues)) {
+                    continue;
+                }
+                if ("standing_on".equals(id)) {
+                    issues.add(Issue.error(rel, elementPath + ".blocks", "Expected a list of 1 to 64 block IDs"));
                     continue;
                 }
                 result.add(ConditionConfig.of(id));
@@ -494,9 +791,13 @@ public final class EnchantLoader {
             return false;
         }
         if (com.silverenchant.condition.ConditionRegistry.get(id) == null) {
-            issues.add(Issue.error(rel, path + ".id", "未知条件 '" + id + "'；可用: "
-                    + String.join(", ", new TreeSet<>(com.silverenchant.condition.ConditionRegistry.ids()))));
-            return false;
+            if (com.silverenchant.api.OwnedExtensions.isReference(id)) {
+                issues.add(Issue.warning(rel, path + ".id", "Optional condition unavailable: " + id + "; enchantment will be inactive"));
+            } else {
+                issues.add(Issue.error(rel, path + ".id", "未知条件 '" + id + "'；可用: "
+                        + String.join(", ", new TreeSet<>(com.silverenchant.condition.ConditionRegistry.ids()))));
+                return false;
+            }
         }
         return true;
     }
@@ -594,6 +895,7 @@ public final class EnchantLoader {
             return;
         }
         int index = 0;
+        Set<String> localNames = new java.util.HashSet<>();
         for (Object element : list) {
             String path = "effects[" + index++ + "]";
             if (!(element instanceof Map<?, ?> map)) {
@@ -605,6 +907,25 @@ public final class EnchantLoader {
             }
             Map<String, Object> effectArgs = argsOf(map, EFFECT_META_KEYS);
             Map<String, ArgSchemas.Kind> schema = ArgSchemas.effect(effectId);
+            if (effectId.equals("set_local")) {
+                Object name = effectArgs.get("name");
+                if (!(name instanceof String text) || !text.matches("[a-z][a-z0-9_]{0,47}")) {
+                    issues.add(Issue.error(rel, path + ".name", "Expected a lowercase local variable name"));
+                } else if (definition.variables(1).containsKey("local_" + text)) {
+                    issues.add(Issue.error(rel, path + ".name", "Local name collides with an enchantment placeholder"));
+                } else {
+                    localNames.add(text);
+                }
+                if (!effectArgs.containsKey("value")) {
+                    issues.add(Issue.error(rel, path + ".value", "A numeric value is required"));
+                }
+            } else if (effectId.equals("heal")) {
+                String name = com.silverenchant.effect.Args.localReference(effectArgs.get("amount"));
+                if (name != null && localNames.contains(name)) {
+                    effectArgs = new java.util.HashMap<>(effectArgs);
+                    effectArgs.remove("amount");
+                }
+            }
             validateArgs(schema, effectArgs, definition, rel, path, issues);
             validateTargetArgs(schema, effectArgs, definition, rel, path, issues);
             validateCooldown(metaValue(map, "cooldown"), definition, rel, path + ".cooldown", issues);
@@ -619,19 +940,61 @@ public final class EnchantLoader {
 
     private void validateConditionArgs(Object raw, String path, EnchantDefinition definition, String rel,
                                        List<Issue> issues) {
-        if (!(raw instanceof List<?> list)) {
+        validateConditionArgs(raw, path, definition, rel, issues, 0, new int[1]);
+    }
+
+    private void validateConditionArgs(Object raw, String path, EnchantDefinition definition, String rel,
+                                       List<Issue> issues, int depth, int[] nodes) {
+        if (depth >= MAX_CONDITION_DEPTH || !(raw instanceof List<?> list)) {
             return;
         }
         int index = 0;
         for (Object element : list) {
+            if (++nodes[0] > MAX_CONDITION_NODES) return;
             String elementPath = path + "[" + index++ + "]";
             if (!(element instanceof Map<?, ?> map)) {
+                continue;
+            }
+            if (map.size() == 1 && map.keySet().iterator().next() instanceof String operator
+                    && ConditionConfig.isGroup(operator)) {
+                validateConditionArgs(map.get(operator), elementPath + "." + operator,
+                        definition, rel, issues, depth + 1, nodes);
                 continue;
             }
             String conditionId = asString(map.get("id")).trim().toLowerCase(Locale.ROOT);
             if (conditionId.isEmpty() || !ArgSchemas.knowsCondition(conditionId)) {
                 continue;
             }
+            if ("standing_on".equals(conditionId)) {
+                Object rawBlocks = map.get("blocks");
+                String blocksPath = elementPath + ".blocks";
+                if (!(rawBlocks instanceof List<?> blocks) || blocks.isEmpty() || blocks.size() > 64) {
+                    issues.add(Issue.error(rel, blocksPath, "Expected a list of 1 to 64 block IDs"));
+                } else {
+                    for (int i = 0; i < blocks.size(); i++) {
+                        if (!(blocks.get(i) instanceof String id)
+                                || com.silverenchant.condition.impl.StandingOnCondition.block(id) == null) {
+                            issues.add(Issue.error(rel, blocksPath + "[" + i + "]", "Expected a non-air block material"));
+                        }
+                    }
+                }
+            }
+            if ("biome".equals(conditionId)) {
+                Object rawBiomes = map.get("biomes");
+                String biomePath = elementPath + ".biomes";
+                if (!(rawBiomes instanceof List<?> biomes) || biomes.isEmpty() || biomes.size() > 64) {
+                    issues.add(Issue.error(rel, biomePath, "Expected a list of 1 to 64 biome IDs"));
+                } else {
+                    for (int i = 0; i < biomes.size(); i++) {
+                        var key = biomes.get(i) instanceof String name
+                                ? com.silverenchant.condition.impl.BiomeCondition.key(name) : null;
+                        if (key == null || org.bukkit.Registry.BIOME.get(key) == null) {
+                            issues.add(Issue.error(rel, biomePath + "[" + i + "]", "Unknown or malformed biome ID"));
+                        }
+                    }
+                }
+            }
+
             validateArgs(ArgSchemas.condition(conditionId), argsOf(map, CONDITION_META_KEYS),
                     definition, rel, elementPath, issues);
         }

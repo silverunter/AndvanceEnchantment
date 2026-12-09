@@ -1,0 +1,25 @@
+id: salvage_line
+display-name: '<yellow>废料补线</yellow>'
+description:
+  - '<gray>钓到破皮靴、皮革或线时，额外修复少量钓竿耐久，冷却 15 秒。'
+max-level: 3
+rarity: common
+targets: [FISHING_ROD]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: repair_item
+    triggers: [fish_catch]
+    amount: "%level%"
+    cooldown: 15
+    cooldown-scope: player
+    conditions:
+      - id: fish-material
+        materials: [LEATHER_BOOTS, LEATHER, STRING]

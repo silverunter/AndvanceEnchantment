@@ -1,0 +1,28 @@
+id: last_stride
+display-name: '<aqua>绝境疾行</aqua>'
+description:
+  - '<gray>生命低于 35% 时，受伤可获得短暂迅捷，冷却 18 秒。'
+max-level: 3
+rarity: common
+targets: [LEATHER_BOOTS, CHAINMAIL_BOOTS, GOLDEN_BOOTS, IRON_BOOTS, DIAMOND_BOOTS, NETHERITE_BOOTS]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [take_damage]
+    effect: speed
+    target: self
+    duration: "20 + 20 * %level%"
+    amplifier: 0
+    cooldown: 18
+    cooldown-scope: player
+    conditions:
+      - id: health
+        below: 35

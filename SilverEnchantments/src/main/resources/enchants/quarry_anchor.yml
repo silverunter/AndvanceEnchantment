@@ -1,0 +1,30 @@
+id: quarry_anchor
+display-name: '<aqua>采石自护</aqua>'
+description:
+  - '<gray>低于七成生命时开采黑曜石，短暂获得伤害吸收，冷却 30 秒。'
+max-level: 3
+rarity: common
+targets: [WOODEN_PICKAXE, STONE_PICKAXE, GOLDEN_PICKAXE, IRON_PICKAXE, DIAMOND_PICKAXE, NETHERITE_PICKAXE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [block_break]
+    effect: absorption
+    target: self
+    duration: "40 + 20 * %level%"
+    amplifier: 0
+    cooldown: 30
+    cooldown-scope: player
+    conditions:
+      - id: block-type
+        blocks: [OBSIDIAN, CRYING_OBSIDIAN]
+      - id: health
+        below: 70

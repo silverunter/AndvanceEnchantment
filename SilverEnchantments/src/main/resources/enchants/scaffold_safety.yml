@@ -1,0 +1,30 @@
+id: scaffold_safety
+display-name: '<aqua>架台保险</aqua>'
+description:
+  - '<gray>潜行搭建脚手架时短暂获得缓降，冷却 22 秒。'
+max-level: 3
+rarity: common
+targets: [LEATHER_BOOTS, CHAINMAIL_BOOTS, GOLDEN_BOOTS, IRON_BOOTS, DIAMOND_BOOTS, NETHERITE_BOOTS]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [block_place]
+    effect: slow_falling
+    target: self
+    duration: "20 + 20 * %level%"
+    amplifier: 0
+    cooldown: 22
+    cooldown-scope: player
+    conditions:
+      - id: block-type
+        blocks: [SCAFFOLDING]
+      - id: sneaking
+        value: true

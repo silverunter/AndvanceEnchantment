@@ -6,6 +6,7 @@ import com.silverenchant.enchant.EnchantDefinition;
 import com.silverenchant.enchant.EnchantManager;
 import com.silverenchant.enchant.EnchantStorage;
 import com.silverenchant.util.ItemUtils;
+import org.bukkit.Material;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -48,6 +49,11 @@ public final class LootListener implements Listener {
             if (ItemUtils.isEmpty(item) || EnchantStorage.hasAny(item)) {
                 continue;
             }
+            // An enchanted book is unstackable. Never turn a whole stack into rewards
+            // or discard the extra books while converting it.
+            if (item.getType() == Material.BOOK && item.getAmount() != 1) {
+                continue;
+            }
             if (RandomSource.nextDouble() >= plugin.config().lootChance()) {
                 continue;
             }
@@ -88,8 +94,13 @@ public final class LootListener implements Listener {
             }
 
             if (!changes.isEmpty()) {
-                EnchantStorage.applyAll(item, changes);
-                loot.set(index, item);
+                ItemStack result = item;
+                if (item.getType() == Material.BOOK) {
+                    result = item.clone();
+                    result.setType(Material.ENCHANTED_BOOK);
+                }
+                EnchantStorage.applyAll(result, changes);
+                loot.set(index, result);
             }
         }
     }

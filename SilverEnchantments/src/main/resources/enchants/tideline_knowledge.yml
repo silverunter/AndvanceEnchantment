@@ -1,0 +1,24 @@
+id: tideline_knowledge
+display-name: '<aqua>潮汐见闻</aqua>'
+description:
+  - '<gray>钓起普通鱼并产生原版经验时，每级额外获得 1 点经验。'
+max-level: 3
+rarity: common
+targets: [FISHING_ROD]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: xp
+    triggers: [fish_catch]
+    multiplier: 1
+    amount: "%level%"
+    conditions:
+      - id: fish-material
+        materials: [COD, SALMON, TROPICAL_FISH, PUFFERFISH]

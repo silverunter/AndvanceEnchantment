@@ -1,0 +1,29 @@
+id: rally_salute
+display-name: '<gold>援军战号</gold>'
+description:
+  - '<gray>击杀生物时治疗视线内、六格内最近的一名同队玩家，不治疗自己，冷却 20 秒。'
+max-level: 3
+rarity: common
+targets: [WOODEN_SWORD, STONE_SWORD, GOLDEN_SWORD, IRON_SWORD, DIAMOND_SWORD, NETHERITE_SWORD]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: heal
+    triggers: [kill_entity]
+    target: nearest
+    radius: 6
+    limit: 1
+    faction: ally
+    types: [PLAYER]
+    line-of-sight: true
+    include-self: false
+    amount: "%level%"
+    cooldown: 20
+    cooldown-scope: player

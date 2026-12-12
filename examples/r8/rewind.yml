@@ -1,0 +1,20 @@
+# Optional R8 example; excluded from the default 80.
+id: rewind
+display-name: '<light_purple>逆时</light_purple>'
+description:
+  - '<gray>挨到非致命攻击且结算一致时，下一刻恢复部分刚损失的生命；不会复活或改动背包。'
+max-level: 3
+rarity: common
+targets: [LEATHER_CHESTPLATE, CHAINMAIL_CHESTPLATE, GOLDEN_CHESTPLATE, IRON_CHESTPLATE, DIAMOND_CHESTPLATE, NETHERITE_CHESTPLATE]
+acquisition:
+  enchanting-table: { enabled: false }
+  villager: { enabled: false }
+  loot: { enabled: false }
+  anvil: true
+  book: true
+effects:
+  - id: rewind_damage
+    triggers: [take_damage]
+    max-health: "1 + %level%"
+    cooldown: 15
+    cooldown-scope: player

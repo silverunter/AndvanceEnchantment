@@ -198,7 +198,7 @@ public final class Diagnostics {
         CHAIN_BLOCKED.reset();
         BUDGET_EXHAUSTED.reset();
         CONDITION_FAILURES.reset();
-        PENDING_TASKS.set(0);
+        // Pending work is a live gauge, not a counter in the reset statistics window.
         startedAt = System.currentTimeMillis();
     }
 

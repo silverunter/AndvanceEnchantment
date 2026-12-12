@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="silver-config-mode" content="draft"><meta name="viewport" content="width=device-width,initial-scale=1"><title>@@TITLE@@ · 配置工作台</title>
+<style>
+:root{color-scheme:dark;--bg:#111521;--panel:#1a2132;--line:#354156;--txt:#f2f5ff;--muted:#b2bed5;--accent:@@ACCENT@@}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.55 system-ui,sans-serif}main{max-width:1260px;margin:auto;padding:clamp(16px,4vw,48px)}header{border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:20px}h1,h2,p{margin:0 0 10px}h1{font-size:clamp(26px,5vw,42px);letter-spacing:-.03em}small,.muted{color:var(--muted)}.brand{color:var(--accent);font-size:12px;letter-spacing:.2em;font-weight:800}.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 10px}.shell{display:grid;grid-template-columns:minmax(220px,26%) minmax(0,1fr);gap:14px}.panel{padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:14px}.results{max-height:530px;overflow-y:auto;display:grid;gap:5px;margin-top:10px}button,input,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}button{cursor:pointer}button:hover,button[aria-current=true],:focus-visible{border-color:var(--accent);outline:1px solid var(--accent);outline-offset:1px}button.primary{background:var(--accent);color:#111521;font-weight:800;border-color:transparent}input,textarea{width:100%}input[type=file]{width:auto;max-width:100%}.quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px}.quick label{display:grid;gap:4px;color:var(--muted)}textarea{min-height:370px;resize:vertical;font:13px/1.6 ui-monospace,Consolas,monospace;margin-top:8px;white-space:pre;tab-size:2}details{margin-top:18px}summary{cursor:pointer}#status{min-height:25px;color:var(--accent)}#status.error{color:#ffb6b6}button.row{text-align:left;overflow-wrap:anywhere}button.row small{display:block} @media(max-width:760px){.shell{grid-template-columns:1fr}.results{max-height:215px}}
+</style></head><body><main>
+<header><div class="brand">SILVER · CONFIG WORKBENCH</div><h1>@@TITLE@@</h1><p class="muted">@@INTRO@@</p>
+<div class="toolbar"><button id="save" class="primary" type="button">另存配置 HTML</button><button id="import" type="button">导入原配置 / 已保存 HTML</button><input hidden type="file" id="file" accept=".yml,.html" multiple><button id="defaults" type="button">打开内置模板副本</button></div>
+<div id="status" role="status" aria-live="polite"></div>
+</header><div class="shell">
+<aside class="panel"><label for="search">查找名称、ID 或配置内容</label><input type="search" id="search" placeholder="输入关键词"><small id="count"></small><div class="results" id="list"></div></aside>
+<section class="panel"><h2 id="name"></h2><p class="muted" id="tip"></p><div class="quick" id="quick"></div>
+<details id="advanced"><summary>完整配置：注释、条件、自定义字段</summary><label for="raw" class="muted">高级字段按原配置文本保存。插件重载时会再做完整校验。</label><textarea id="raw" spellcheck="false"></textarea></details></section>
+</div></main>
+<script type="application/json" id="silver-defaults-v1">@@DATA@@</script>
+<script type="application/json" id="silver-config-v1">@@DATA@@</script>
+<script id="silver-editor">
+"use strict";
+const OPEN='<scr'+'ipt type="application/json" id="silver-config-v1">';
+const CLOSE='</scr'+'ipt>';
+const MAX=4*1024*1024, MAX_FILE=128*1024;
+const $=id=>document.getElementById(id);
+const bytes=text=>new TextEncoder().encode(text).length;
+const draftTag='<meta name=' + '"silver-config-mode" content="draft">'; const original="<!doctype html>\n"+document.documentElement.outerHTML.replace(draftTag,"");
+const builtIn=JSON.parse($("silver-defaults-v1").textContent);
+const ancient=builtIn.project==="silver-ancient";
+const filename=ancient?"ancient.html":"enchantments.html";
+let files=checkData(JSON.parse($("silver-config-v1").textContent)), active=null, dirty=false;
+const definitions=ancient?[
+ ["enabled","古城系统开关","bool"],["awakening.passive-rate","每秒觉醒增长","number",0,5],
+ ["awakening.extra-wardens","额外监守者","bool"],["events.min","最少事件数","int",1,10],
+ ["events.max","最多事件数","int",1,10],["events.first-delay","首事件延迟（秒）","int",10,3600],
+ ["events.interval-min","最短事件间隔（秒）","int",20,3600],["events.interval-max","最长事件间隔（秒）","int",20,3600],
+ ["loot.device-chance","设备掉率（0–1）","number",0,1],["loot.relic-chance","遗物掉率（0–1）","number",0,1],
+ ["loot.echo-decoy","真假回响","bool"],["zones.collapse.enabled","坍塌开关","bool"],
+ ["zones.collapse.interval-seconds","坍塌间隔（秒）","int",1,3600]
+]:[["display-name","显示名称","text"],["max-level","最高等级","int",1,255],["rarity","稀有度","text"],["acquisition.enchanting-table.enabled","附魔台可获得","bool"],["acquisition.villager.enabled","村民可获得","bool"],["acquisition.loot.enabled","战利品可获得","bool"]];
+function checkData(data){
+ if(!data||data.version!==1||data.project!==builtIn.project||!data.files||Array.isArray(data.files)||typeof data.files!=="object"||Object.keys(data).length!==3) throw Error("配置不属于这个插件，或格式版本不匹配。");
+ const list=Object.entries(data.files);
+ if(!list.length||list.length>256||(ancient&&!(list.length===1&&list[0][0]==="ancient.yml")))throw Error("配置文件列表有误。");
+ const out=Object.create(null);
+ for(const [name,body] of list){
+   if(!/^[a-z0-9_-]{1,48}\.yml$/.test(name)||typeof body!=="string"||!body.trim()||bytes(body)>MAX_FILE)throw Error("文件名为空、内容无效或单份配置超过 128 KiB："+name);
+   out[name]=body;
+ }
+ return out;
+}
+function status(s,bad=false){$("status").textContent=s;$("status").classList.toggle("error",bad);}
+function current(){if(active&&$("raw").value!==files[active]){files[active]=$("raw").value;dirty=true;}}
+function scalar(path,body){
+ const lines=body.split(/\r?\n/), stack=[], hits=[], parts=path.split(".");
+ for(let i=0;i<lines.length;i++){
+  const m=/^( *)([a-z][a-z0-9_-]*):(?:\s+(.*)|\s*)$/.exec(lines[i]);
+  if(!m)continue;
+  const indent=m[1].length, value=m[3]??"";
+  while(stack.length&&stack.at(-1)[0]>=indent)stack.pop();
+  const keys=[...stack.map(x=>x[1]),m[2]];
+  if(keys.join(".")===path){const token=/^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^#]*?)(\s+#.*)?$/.exec(value);if(token&&token[1].trim())hits.push({index:i,lines,prefix:m[1]+m[2]+": ",value:token[1].trim(),suffix:token[2]??""});}
+  if((!value||value.startsWith("#"))&&keys.length<parts.length)stack.push([indent,m[2]]);
+ }
+ return hits.length===1?hits[0]:null;
+}
+function readValue(t){if(t.startsWith("'")&&t.endsWith("'"))return t.slice(1,-1).replace(/''/g,"'");if(t.startsWith('"')){try{return JSON.parse(t);}catch{return null;}}return t;}
+function label(name){if(ancient)return "古城玩法配置";const field=scalar("display-name",files[name]);return field?(String(readValue(field.value)??name).replace(/<[^>]+>/g,"")):name;}
+function row(name,sub){const b=document.createElement("button");b.type="button";b.className="row";b.textContent=label(name);b.setAttribute("aria-current",String(name===active));const s=document.createElement("small");s.textContent=sub;b.append(s);b.onclick=()=>{current();active=name;renderEditor();renderList();};return b;}
+function renderList(){const q=$("search").value.trim().toLowerCase();const all=Object.keys(files).sort();const list=all.filter(n=>!q||(n+" "+label(n)+" "+files[n]).toLowerCase().includes(q));$("list").replaceChildren(...list.map(n=>row(n,n)));$("count").textContent="显示 "+list.length+" / "+all.length+" 份配置";}
+function renderEditor(){
+ $("name").textContent=label(active);$("raw").value=files[active];$("quick").replaceChildren();
+ $("tip").textContent=ancient?"在这里调整觉醒、事件、掉落与坍塌。世界和赛局管理仍走原配置。":"常用参数在这里修改；效果、概率、冷却和执行次序可在下方完整配置里编辑。";
+ for(const [path,title,kind,min,max] of definitions){
+  const s=scalar(path,files[active]);if(!s)continue;const raw=readValue(s.value);if(raw===null)continue;
+  if(kind==="bool"&&!/^(true|false)$/.test(raw))continue;
+  if((kind==="int"||kind==="number")&&!/^[+-]?\d+(?:\.\d+)?$/.test(raw))continue;
+  if(kind==="text"&&(!raw||/^[\[{|>]/.test(raw)))continue;
+  const wrap=document.createElement("label"), input=document.createElement("input");input.type=kind==="bool"?"checkbox":kind==="text"?"text":"number";
+  if(input.type==="number"){input.min=min;input.max=max;input.step=kind==="int"?"1":"any";}
+  if(kind==="bool")input.checked=raw==="true";else input.value=raw;
+  wrap.append(title,input);$("quick").append(wrap);
+  input.onchange=()=>{current();const fresh=scalar(path,files[active]);if(!fresh||!input.reportValidity()||(kind!=="bool"&&!input.value.trim())) {status("「"+title+"」的值无效，未修改。",true);return;}
+    let next=kind==="bool"?String(input.checked):kind==="text"?"'"+input.value.replace(/'/g,"''")+"'":String(Number(input.value));
+    fresh.lines[fresh.index]=fresh.prefix+next+fresh.suffix;
+    files[active]=fresh.lines.join(files[active].includes("\r\n")?"\r\n":"\n");$("raw").value=files[active];dirty=true;$("name").textContent=label(active);renderList();status("已修改，点「另存配置 HTML」生成新文件。");
+  };
+ }
+}
+function extract(text){
+ const start=text.indexOf(OPEN), end=start<0?-1:text.indexOf(CLOSE,start+OPEN.length);
+ if(end<0||text.indexOf(OPEN,start+OPEN.length)!==-1)throw Error("不是本编辑器生成的配置 HTML。");
+ return checkData(JSON.parse(text.slice(start+OPEN.length,end)));
+}
+function saveHtml(){
+ current();checkData({project:builtIn.project,version:1,files});
+ const start=original.indexOf(OPEN)+OPEN.length, end=original.indexOf(CLOSE,start);
+ const json=JSON.stringify({project:builtIn.project,version:1,files}).replace(/</g,"\\u003c").replace(/>/g,"\\u003e").replace(/&/g,"\\u0026");
+ const html=original.slice(0,start)+json+original.slice(end);
+ if(bytes(html)>MAX)throw Error("整份 HTML 超过 4 MiB，不能保存。");
+ return html;
+}
+$("save").onclick=()=>{try{const url=URL.createObjectURL(new Blob([saveHtml()],{type:"text/html;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);dirty=false;status("已生成 "+filename+"。将它放到插件数据目录再重载；若浏览器改了文件名，请改回。");}catch(e){status(e.message,true);}};
+$("import").onclick=()=>$("file").click();
+$("file").onchange=async()=>{const selection=[...$("file").files];$("file").value="";if(!selection.length)return;try{
+ current();
+ let next=Object.create(null);
+ const html=selection.some(f=>f.name.toLowerCase().endsWith(".html"));
+ if(html){if(dirty&&!confirm("打开另一份 HTML 会放弃当前未保存改动，继续吗？"))return;if(selection.length!==1||selection[0].size>MAX)throw Error("请选择一份 4 MiB 以内的配置 HTML。");next=extract(await selection[0].text());}
+ else{if(selection.length>256)throw Error("最多可导入 256 份 YAML。");for(const f of selection){if(f.size>MAX_FILE||Object.hasOwn(next,f.name))throw Error("文件超限或重名："+f.name);next[f.name]=await f.text();}if(!ancient){const n=Object.keys(next).filter(name=>Object.hasOwn(files,name)).length;if(n&&!confirm("将更新目录内同名的 "+n+" 份附魔。未选中的配置会保留。继续吗？"))return;next={...files,...next};}next=checkData({project:builtIn.project,version:1,files:next});}
+ files=next;active=Object.keys(files).sort()[0];dirty=!html;renderList();renderEditor();status("当前共 "+Object.keys(files).length+" 份配置。原文件没改。");
+ }catch(e){status(e.message,true);}};
+$("defaults").onclick=()=>{current();if(dirty&&!confirm("丢弃未保存改动并打开内置模板？"))return;files=checkData(builtIn);active=Object.keys(files).sort()[0];dirty=true;renderEditor();renderList();status("已打开内置模板副本。");};
+$("search").oninput=()=>{current();renderList();};
+$("raw").oninput=()=>{current();status("高级配置已改动。保存前请核对格式。");};
+$("raw").onblur=()=>{current();renderList();};
+window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
+active=Object.keys(files).sort()[0];renderList();renderEditor();status("离线模式 · 自动生成的模板不会启用；有旧配置请先导入，再另存并替换原 HTML。");
+</script></body></html>

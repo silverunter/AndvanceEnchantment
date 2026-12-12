@@ -1,0 +1,36 @@
+# Optional R8 example. Install separately; excluded from the default 80.
+id: breaking_stance
+display-name: '<light_purple>破势</light_purple>'
+description:
+  - '<gray>四秒内对同一目标连续命中四次，第四次追加伤害并清空叠层。</gray>'
+max-level: 3
+rarity: common
+targets: [WOODEN_SWORD, STONE_SWORD, GOLDEN_SWORD, IRON_SWORD, DIAMOND_SWORD, NETHERITE_SWORD]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: state_add
+    triggers: [melee_attack]
+    scope: pair
+    key: strike
+    amount: 1
+    max: 4
+    duration: 4
+  - id: damage_add
+    triggers: [melee_attack]
+    amount: "0.5 + 0.5 * %level%"
+    conditions:
+      - { id: state, scope: pair, key: strike, min: 4 }
+  - id: state_clear
+    triggers: [melee_attack]
+    scope: pair
+    key: strike
+    conditions:
+      - { id: state, scope: pair, key: strike, min: 4 }

@@ -1,0 +1,32 @@
+id: full_draw
+display-name: '<yellow>满弦贯势</yellow>'
+description:
+  - '<gray>弓完全拉满时，箭离弦速度小幅提高；短拉不加速。'
+max-level: 3
+rarity: common
+targets: [BOW]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: shot_velocity
+    triggers: [bow_release]
+    multiplier: "1 + 0.04 * %level%"
+    conditions:
+      - id: draw-force
+        min: 0.99
+resonance:
+  enabled: false
+  requirements:
+    - {id: full_draw, level: 2}
+    - {id: last_stride, level: 1}
+  effect:
+    id: damage_add
+    triggers: [projectile_hit]
+    amount: 1

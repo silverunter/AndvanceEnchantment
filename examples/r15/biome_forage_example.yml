@@ -1,0 +1,27 @@
+# Optional example: install this file manually in plugins/SilverEnchantments/enchants/.
+id: biome_forage_example
+display-name: '<green>林地采集</green>'
+description:
+  - '<gray>在森林或桦木森林采甜浆果时获得短暂急迫。'
+max-level: 2
+rarity: common
+targets: [LEATHER_CHESTPLATE, IRON_CHESTPLATE, DIAMOND_CHESTPLATE]
+acquisition:
+  enchanting-table: {enabled: false}
+  villager: {enabled: false}
+  loot: {enabled: false}
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [berry_pick]
+    effect: haste
+    target: self
+    duration: "20 + 20 * %level%"
+    amplifier: 0
+    cooldown: 20
+    conditions:
+      - id: biome
+        biomes: [minecraft:forest, birch_forest]
+      - id: block-type
+        blocks: [SWEET_BERRY_BUSH]

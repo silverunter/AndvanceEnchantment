@@ -1,0 +1,23 @@
+# Optional R8 example; not included in the default 80.
+id: silencing_strike
+display-name: '<light_purple>寂灭</light_purple>'
+description:
+  - '<gray>近战命中带力量的目标时移除力量，不碰其他效果；冷却随等级缩短。</gray>'
+max-level: 3
+rarity: common
+targets: [WOODEN_SWORD, STONE_SWORD, GOLDEN_SWORD, IRON_SWORD, DIAMOND_SWORD, NETHERITE_SWORD]
+acquisition:
+  enchanting-table: { enabled: false }
+  villager: { enabled: false }
+  loot: { enabled: false }
+  anvil: true
+  book: true
+effects:
+  - id: remove_potion
+    delay-ticks: 1
+    triggers: [melee_attack]
+    effect: strength
+    cooldown: "12 - 2 * %level%"
+    cooldown-scope: player
+    conditions:
+      - { id: has-potion-effect, target: victim, effect: strength }

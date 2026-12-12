@@ -1,0 +1,42 @@
+# Optional example; do not install into a live server until gameplay verification.
+id: echo_counter
+display-name: '<aqua>回响计数</aqua>'
+description:
+  - '<gray>对同一目标连续命中三次，第三击追加伤害。'
+max-level: 3
+rarity: common
+targets: [WOODEN_SWORD, STONE_SWORD, GOLDEN_SWORD, IRON_SWORD, DIAMOND_SWORD, NETHERITE_SWORD]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: state_add
+    triggers: [melee_attack]
+    scope: pair
+    key: echo_counter_hits
+    amount: 1
+    max: 3
+    duration: 4
+  - id: damage_add
+    triggers: [melee_attack]
+    amount: "1 + %level%"
+    conditions:
+      - id: state
+        scope: pair
+        key: echo_counter_hits
+        min: 3
+  - id: state_clear
+    triggers: [melee_attack]
+    scope: pair
+    key: echo_counter_hits
+    conditions:
+      - id: state
+        scope: pair
+        key: echo_counter_hits
+        min: 3

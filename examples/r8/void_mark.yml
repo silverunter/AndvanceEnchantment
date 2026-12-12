@@ -1,0 +1,39 @@
+# Optional R8 example. Install separately; excluded from the default 80.
+id: void_mark
+display-name: '<light_purple>虚空印记</light_purple>'
+description:
+  - '<gray>潜行近战留下三秒印记；起身后近战命中同一目标，消耗印记并追加伤害。</gray>'
+max-level: 3
+rarity: common
+targets: [WOODEN_SWORD, STONE_SWORD, GOLDEN_SWORD, IRON_SWORD, DIAMOND_SWORD, NETHERITE_SWORD]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: state_set
+    triggers: [melee_attack]
+    scope: pair
+    key: mark
+    value: 1
+    duration: 3
+    conditions:
+      - { id: sneaking, value: true }
+  - id: damage_add
+    triggers: [melee_attack]
+    amount: "1 + 0.5 * %level%"
+    conditions:
+      - { id: sneaking, value: false }
+      - { id: state, scope: pair, key: mark, min: 1 }
+  - id: state_clear
+    triggers: [melee_attack]
+    scope: pair
+    key: mark
+    conditions:
+      - { id: sneaking, value: false }
+      - { id: state, scope: pair, key: mark, min: 1 }

@@ -1,0 +1,24 @@
+# Optional R8 example; not included in the default 80.
+id: nirvana
+display-name: '<light_purple>涅槃</light_purple>'
+description:
+  - '<gray>原版不死图腾救回后，短暂获得抗性提升。不会代替或额外消耗图腾。'
+max-level: 3
+rarity: common
+targets: [LEATHER_CHESTPLATE, CHAINMAIL_CHESTPLATE, GOLDEN_CHESTPLATE, IRON_CHESTPLATE, DIAMOND_CHESTPLATE, NETHERITE_CHESTPLATE]
+acquisition:
+  enchanting-table: { enabled: false }
+  villager: { enabled: false }
+  loot: { enabled: false }
+  anvil: true
+  book: true
+effects:
+  - id: potion_effect
+    triggers: [totem_revive]
+    delay-ticks: 1
+    target: self
+    effect: resistance
+    duration: "20 * (1 + %level%)"
+    amplifier: 0
+    cooldown: 30
+    cooldown-scope: player

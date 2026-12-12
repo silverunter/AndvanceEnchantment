@@ -1,0 +1,22 @@
+# Optional R8 example; not included in the default 80.
+id: lingering_echo
+display-name: '<light_purple>残响</light_purple>'
+description:
+  - '<gray>近战命中后等待二十四刻，对仍在同一世界的目标追加一次伤害；同目标有三秒冷却。</gray>'
+max-level: 3
+rarity: common
+targets: [WOODEN_SWORD, STONE_SWORD, GOLDEN_SWORD, IRON_SWORD, DIAMOND_SWORD, NETHERITE_SWORD]
+acquisition:
+  enchanting-table: { enabled: false }
+  villager: { enabled: false }
+  loot: { enabled: false }
+  anvil: true
+  book: true
+effects:
+  - id: damage
+    triggers: [melee_attack]
+    target: victim
+    delay-ticks: 24
+    amount: "0.5 + 0.5 * %level%"
+    cooldown: 3
+    cooldown-scope: pair

@@ -22,6 +22,8 @@ import com.silverenchant.validation.ValidationReport;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -449,12 +451,26 @@ public final class SilverCommand implements TabExecutor {
             sender.sendMessage("搜索词太长或含控制字符；请输入最多 48 字的名称或附魔 ID。");
             return true;
         }
-        if (hologramMode != 0) plugin.hologram().open(player, search, hologramMode == 2);
+        if (hologramMode != 0) {
+            if (hologramMode == 2) player.sendMessage(hologramFallback(keyword));
+            plugin.hologram().open(player, search, hologramMode == 2);
+        }
         else {
             plugin.hologram().close(player);
             new EnchantBrowserGui(plugin, player, EnchantBrowserGui.Category.ALL, 1, search).open();
         }
         return true;
+    }
+
+    static Component hologramFallback(String keyword) {
+        String suffix = keyword.isBlank() ? "" : " " + keyword;
+        return Component.text("荧光材质未显示？切换到 ")
+                .append(Component.text("[文字全息]", NamedTextColor.AQUA).decorate(TextDecoration.UNDERLINED)
+                        .clickEvent(ClickEvent.runCommand("/se holo" + suffix)))
+                .append(Component.text(" 或 "))
+                .append(Component.text("[普通百科]", NamedTextColor.AQUA).decorate(TextDecoration.UNDERLINED)
+                        .clickEvent(ClickEvent.runCommand("/se book" + suffix)))
+                .append(Component.text("。材质包为可选项。"));
     }
 
     private void openEquipment(CommandSender sender) {

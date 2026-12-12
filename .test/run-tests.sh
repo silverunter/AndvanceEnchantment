@@ -35,12 +35,12 @@ fi
 
 OUT=".test/out"
 rm -rf "$OUT"
-mkdir -p "$OUT"
+mkdir -p "$OUT" .test/tmp
 
 echo "== 编译测试 =="
 "$JDK_BIN/javac" --release 21 -encoding UTF-8 -cp "$CP" -d "$OUT" \
   .test/LoadTest.java .test/ChainTest.java .test/UiTest.java .test/DiagTest.java \
-  .test/ExprTest.java .test/StateTest.java .test/TargetTest.java || exit 1
+  .test/ExprTest.java .test/StateTest.java .test/TargetTest.java .test/R8ExampleLoadTest.java .test/CatalogBatchTest.java || exit 1
 
 echo "== R1 配置校验 =="
 "$JDK_BIN/java" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
@@ -69,5 +69,13 @@ echo "== R4 状态与冷却 =="
 echo "== R6 目标选择 =="
 "$JDK_BIN/java" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
   -cp "$CP;$OUT" TargetTest || FAIL=1
+
+echo "== R8 optional examples =="
+"$JDK_BIN/java" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
+  -cp "$CP;$OUT" R8ExampleLoadTest || FAIL=1
+
+echo "== Packaged catalog =="
+"$JDK_BIN/java" "-Djava.io.tmpdir=$ROOT/.test/tmp" -Dfile.encoding=UTF-8 \
+  -cp "$CP;$OUT" CatalogBatchTest || FAIL=1
 
 exit "${FAIL:-0}"

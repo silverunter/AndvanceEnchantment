@@ -1,0 +1,23 @@
+# Optional R8 example; not included in the default 80.
+id: skyfall
+display-name: '<light_purple>天坠</light_purple>'
+description:
+  - '<gray>在配置的石质地面受到摔落伤害时，减免部分伤害；四秒内只能触发一次。</gray>'
+max-level: 3
+rarity: common
+targets: [LEATHER_BOOTS, CHAINMAIL_BOOTS, GOLDEN_BOOTS, IRON_BOOTS, DIAMOND_BOOTS, NETHERITE_BOOTS]
+acquisition:
+  enchanting-table: { enabled: false }
+  villager: { enabled: false }
+  loot: { enabled: false }
+  anvil: true
+  book: true
+effects:
+  - id: damage_reduction
+    triggers: [fall_damage]
+    percent: "0.1 + 0.05 * %level%"
+    cooldown: 4
+    cooldown-scope: player
+    conditions:
+      - id: standing_on
+        blocks: [stone, deepslate]

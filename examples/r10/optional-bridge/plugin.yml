@@ -1,0 +1,12 @@
+name: SilverEnchantmentsOptionalBridgeExample
+version: '1.0.0'
+main: example.silverbridge.OptionalBridge
+api-version: '1.21.4'
+softdepend: [SilverEnchantments]
+commands:
+  sebridge:
+    description: Report whether the optional SilverEnchantments API is active.
+    permission: sebench.example.status
+permissions:
+  sebench.example.status:
+    default: op

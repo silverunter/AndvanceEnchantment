@@ -1,5 +1,6 @@
 package com.silverenchant.effect;
 
+import com.silverenchant.diagnostics.Diagnostics;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -65,12 +66,16 @@ public final class PendingEffects {
         }));
         pending.put(id, new Pending(owner, key, cancel));
         counts.put(owner, count + 1);
+        Diagnostics.taskScheduled();
         return true;
     }
 
     private Pending remove(long id) {
         Pending task = pending.remove(id);
-        if (task != null) counts.computeIfPresent(task.owner(), (owner, count) -> count <= 1 ? null : count - 1);
+        if (task != null) {
+            counts.computeIfPresent(task.owner(), (owner, count) -> count <= 1 ? null : count - 1);
+            Diagnostics.taskFinished();
+        }
         return task;
     }
 
@@ -96,6 +101,7 @@ public final class PendingEffects {
         var tasks = pending.values().toArray(Pending[]::new);
         pending.clear();
         counts.clear();
+        for (Pending ignored : tasks) Diagnostics.taskFinished();
         for (Pending task : tasks) task.cancel().run();
     }
 

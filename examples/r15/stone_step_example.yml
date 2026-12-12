@@ -1,0 +1,17 @@
+# Optional example: the wearer recovers one health after a normal hit
+# when the target is standing immediately over stone or deepslate.
+schema-version: 1
+id: stone_step_example
+display-name: "<gray>石径回息"
+description: ["击中站在石头或深板岩上的目标时，恢复 1 点生命。"]
+rarity: uncommon
+targets: [DIAMOND_SWORD]
+max-level: 1
+conditions:
+  - id: standing_on
+    blocks: [minecraft:stone, minecraft:deepslate]
+effects:
+  - id: heal
+    target: self
+    triggers: [melee_attack]
+    amount: 1

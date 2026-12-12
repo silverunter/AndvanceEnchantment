@@ -1,0 +1,47 @@
+# Optional example. Install only in a test server until gameplay has been verified.
+id: deep_momentum
+display-name: '<gold>掘进节奏</gold>'
+description:
+  - '<gray>连续挖掘五次可获得短暂急迫；两次挖掘间隔超过六秒时重新计数。'
+max-level: 3
+rarity: common
+targets: [WOODEN_PICKAXE, STONE_PICKAXE, GOLDEN_PICKAXE, IRON_PICKAXE, DIAMOND_PICKAXE, NETHERITE_PICKAXE]
+acquisition:
+  enchanting-table:
+    enabled: false
+  villager:
+    enabled: false
+  loot:
+    enabled: false
+  anvil: true
+  book: true
+effects:
+  - id: state_add
+    triggers: [block_break]
+    scope: player
+    key: deep_momentum_blocks
+    amount: 1
+    max: 5
+    duration: 6
+  - id: potion_effect
+    triggers: [block_break]
+    effect: haste
+    target: self
+    duration: "20 * (1 + %level%)"
+    amplifier: 0
+    conditions:
+      - id: state
+        scope: player
+        key: deep_momentum_blocks
+        min: 5
+  - id: state_clear
+    triggers: [block_break]
+    scope: player
+    key: deep_momentum_blocks
+    conditions:
+      - id: state
+        scope: player
+        key: deep_momentum_blocks
+        min: 5
+
+

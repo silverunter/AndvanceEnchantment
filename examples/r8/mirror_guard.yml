@@ -1,0 +1,36 @@
+# Optional R8 example; not included in the default 80.
+id: mirror_guard
+display-name: '<light_purple>镜反</light_purple>'
+description:
+  - '<gray>让附魔盾成功格挡两次储能；六秒内把附魔盾换入副手可消耗储能，短暂获得伤害吸收。</gray>'
+max-level: 3
+rarity: common
+targets: [SHIELD]
+acquisition:
+  enchanting-table: { enabled: false }
+  villager: { enabled: false }
+  loot: { enabled: false }
+  anvil: true
+  book: true
+effects:
+  - id: state_add
+    triggers: [shield_block]
+    scope: player
+    key: charge
+    amount: 1
+    max: 2
+    duration: 6
+  - id: potion_effect
+    triggers: [swap_shield_in]
+    target: self
+    effect: absorption
+    duration: "20 * (1 + %level%)"
+    amplifier: 0
+    conditions:
+      - { id: state, scope: player, key: charge, min: 2 }
+  - id: state_clear
+    triggers: [swap_shield_in]
+    scope: player
+    key: charge
+    conditions:
+      - { id: state, scope: player, key: charge, min: 2 }
